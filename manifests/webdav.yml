@@ -1,0 +1,40 @@
+---
+# The WebDAV server over the same volume.  It serves https only, with the
+# API certificate, and it requires the generated user and password.
+meta:
+  webdav_url: (( concat "https://" meta.url_host ":" meta.webdav_port ))
+
+exodus:
+  webdav_url: (( grab meta.webdav_url ))
+
+instance_groups:
+- name: juicefs
+  jobs:
+  - name: juicefs-webdav
+    release: juicefs
+    properties:
+      juicefs:
+        webdav:
+          user:     (( vault meta.vault "/webdav:user" ))
+          password: (( vault meta.vault "/webdav:password" ))
+          port:     (( grab meta.webdav_port ))
+          read_only: (( grab params.webdav_read_only || false ))
+          cache_size: (( grab params.cache_size || 1024 ))
+          tls:
+            certificate: (( vault meta.vault "/certs/api:certificate" ))
+            key:         (( vault meta.vault "/certs/api:key" ))
+            ca:          (( vault meta.vault "/certs/ca:certificate" ))
+
+- name: smoke-tests
+  jobs:
+  - name: smoke-tests
+    properties:
+      smoke_tests:
+        webdav:
+          enabled:  true
+          port:     (( grab meta.webdav_port ))
+          user:     (( vault meta.vault "/webdav:user" ))
+          password: (( vault meta.vault "/webdav:password" ))
+          tls:
+            enabled: true
+            ca:      (( vault meta.vault "/certs/ca:certificate" ))

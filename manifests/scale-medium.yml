@@ -1,0 +1,13 @@
+---
+# The medium scale overlay.  The names are cloud-config vm types and disk types.
+# The ocfp feature names its own types, so choose at most one of the two.
+# The bundled PostgreSQL follows the same types, because the postgres
+# instance group reads these params.
+
+params:
+  juicefs_vm_type:   medium
+  juicefs_disk_type: medium
+
+instance_groups:
+- name: juicefs
+  vm_type: medium

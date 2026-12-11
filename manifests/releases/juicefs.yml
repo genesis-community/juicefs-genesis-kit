@@ -1,0 +1,9 @@
+---
+# The JuiceFS BOSH release, final version 0.1.0.  The sha1 is the checksum of
+# juicefs-0.1.0.tgz.  To deploy a locally built dev release instead, see the
+# README.
+releases:
+- name:    juicefs
+  version: 0.1.0
+  url:     https://github.com/fivetwenty-io/juicefs-boshrelease/releases/download/v0.1.0/juicefs-0.1.0.tgz
+  sha1:    cf1adfb38f46fba6aaaa6c2d167dd12de1242385

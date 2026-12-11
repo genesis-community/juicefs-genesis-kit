@@ -1,0 +1,18 @@
+---
+# The default object store, which is the RustFS deployment of the same
+# environment.  The endpoint, the CA, and the access key come from RustFS's
+# exodus data, and the secret key comes from RustFS's own Vault path, because
+# RustFS publishes only the access key.  The blueprint writes
+# meta.rustfs.secrets_base in manifests/object-store.dynamic.yml.
+meta:
+  rustfs:
+    env:           (( grab params.rustfs_env || genesis.env ))
+    exodus_path:   (( concat $GENESIS_EXODUS_MOUNT meta.rustfs.env "/rustfs" ))
+    secrets_base:  (( grab params.rustfs_secrets_base || "/secret/rustfs/" ))
+    endpoint:      (( vault meta.rustfs.exodus_path ":s3_api_url" ))
+
+  object_store:
+    bucket_url: (( concat meta.rustfs.endpoint "/" meta.bucket ))
+    access_key: (( vault meta.rustfs.exodus_path ":access_key" ))
+    secret_key: (( vault meta.rustfs.secrets_base "credentials:secret_key" ))
+    ca:         (( vault meta.rustfs.exodus_path ":ca" ))

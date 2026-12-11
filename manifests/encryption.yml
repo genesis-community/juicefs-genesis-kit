@@ -1,0 +1,16 @@
+---
+# Encryption at rest.  The volume encrypts its objects with a key that the
+# first format fixes, so the feature must be on before the first deploy.
+# The key and its passphrase are fixed secrets and never rotate.
+exodus:
+  encrypted: true
+
+instance_groups:
+- name: juicefs
+  jobs:
+  - name: juicefs-volume
+    properties:
+      juicefs:
+        encryption:
+          rsa_key:    (( vault meta.vault "/encryption/rsa:private" ))
+          passphrase: (( vault meta.vault "/encryption:passphrase" ))

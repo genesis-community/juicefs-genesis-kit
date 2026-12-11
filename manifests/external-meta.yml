@@ -1,0 +1,7 @@
+---
+# An existing metadata engine, in place of the bundled PostgreSQL.  The URL
+# carries a user and no password, and the password is a separate secret.
+meta:
+  metadata:
+    url:      (( vault meta.vault "/metadata:url" ))
+    password: (( vault meta.vault "/metadata:password" ))

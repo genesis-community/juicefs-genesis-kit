@@ -1,0 +1,76 @@
+---
+meta:
+  cf:
+    exodus_path:     (( concat $GENESIS_EXODUS_MOUNT genesis.env "/cf" ))
+    deployment_name: (( concat genesis.env "-cf" ))
+    core_network:    (( vault meta.cf.exodus_path ":core_network" ))
+    system:
+      domain:        (( vault meta.cf.exodus_path ":system_domain" ))
+    nats:
+      client:
+        cert: (( vault meta.cf.exodus_path ":nats_client_cert" ))
+        key:  (( vault meta.cf.exodus_path ":nats_client_key" ))
+
+  routes:
+    api_prefix: (( grab params.api_route_prefix || "s3" ))
+
+addons:
+- name: bosh-dns-aliases
+  include:
+    jobs:
+    - name: route_registrar
+      release: routing
+  jobs:
+  - name: bosh-dns-aliases
+    release: bosh-dns-aliases
+    properties:
+      aliases:
+      - domain: nats.service.cf.internal
+        targets:
+        - deployment: (( grab meta.cf.deployment_name ))
+          domain: bosh
+          instance_group: nats
+          network: (( grab meta.cf.core_network ))
+          query: '*'
+      - domain: _.nats.service.cf.internal
+        targets:
+        - deployment: (( grab meta.cf.deployment_name ))
+          domain: bosh
+          instance_group: nats
+          network: (( grab meta.cf.core_network ))
+          query: _
+---
+- type: replace
+  path: /instance_groups/name=juicefs/jobs/name=route_registrar?
+  value:
+    name: route_registrar
+    release: routing
+    consumes:
+      nats-tls:
+        from:       nats-tls
+        deployment: (( grab meta.cf.deployment_name ))
+    properties:
+      nats:
+        tls:
+          enabled:      true
+          client_cert:  (( grab meta.cf.nats.client.cert ))
+          client_key:   (( grab meta.cf.nats.client.key ))
+      route_registrar:
+        # The gateway serves https only, so gorouter reaches it over TLS on
+        # tls_port.  gorouter checks that the API certificate names
+        # server_cert_domain_san, which is meta.domain, and that it chains to
+        # a CA in the CF router.ca_certs property.  Add the kit CA (exodus
+        # ca) there, or gorouter refuses every backend with a 502.
+        routes:
+        - name:                   juicefs-s3
+          tls_port:               (( grab meta.gateway_port ))
+          server_cert_domain_san: (( grab meta.domain ))
+          registration_interval:  10s
+          uris:
+            - (( concat meta.routes.api_prefix "." meta.cf.system.domain ))
+
+- type: replace
+  path: /instance_groups/name=juicefs/jobs/name=bpm?
+  value:
+    name: bpm
+    release: bpm

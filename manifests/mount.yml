@@ -1,0 +1,23 @@
+---
+# Mount the volume on the juicefs instance itself.  The mount job reads the
+# volume from the juicefs link.  The smoke-tests errand runs on its own VM,
+# so it cannot check this mount.  Another deployment mounts the same volume
+# by colocating its own juicefs-mount job and using the exodus data this kit
+# publishes.
+meta:
+  mount_point: (( grab params.mount_point || "/var/vcap/store/juicefs-mount/mnt" ))
+
+exodus:
+  mount_point: (( grab meta.mount_point ))
+
+instance_groups:
+- name: juicefs
+  jobs:
+  - name: juicefs-mount
+    release: juicefs
+    properties:
+      juicefs:
+        mount:
+          point:      (( grab meta.mount_point ))
+          read_only:  (( grab params.mount_read_only || false ))
+          cache_size: (( grab params.cache_size || 1024 ))

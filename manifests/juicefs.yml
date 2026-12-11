@@ -1,0 +1,134 @@
+meta:
+  default:
+    azs: [z1, z2, z3]
+  # The name of the volume, which is also the name of the S3 bucket that the
+  # gateway serves and the default name of the bucket in the object store.
+  volume: (( grab params.volume_name || "juicefs" ))
+  bucket: (( grab params.bucket_name || meta.volume ))
+  domain: (( grab params.juicefs_domain || "juicefs.bosh" ))
+  # The host part of the exodus URLs.  The blueprint replaces it with the
+  # node's address, bracketed when it is IPv6, whenever params.ip or the ocfp
+  # reservation supplies one.  Otherwise it is the first static IP that BOSH
+  # assigns, which is not bracketed.
+  url_host:     (( grab instance_groups.juicefs.networks[0].static_ips[0] ))
+  gateway_port: (( grab params.gateway_port || 9000 ))
+  webdav_port:  (( grab params.webdav_port  || 9007 ))
+  # The object store settings that the object store fragment supplies:
+  # bucket_url, access_key, secret_key, and ca.  The metadata fragment
+  # supplies meta.metadata.url and meta.metadata.password.
+
+exodus:
+  ips:         (( grab instance_groups.juicefs.networks[0].static_ips ))
+  instances:   (( grab instance_groups.juicefs.instances ))
+  domain:      (( grab meta.domain ))
+  volume_name: (( grab meta.volume ))
+  s3_url:      (( concat "https://" meta.url_host ":" meta.gateway_port ))
+  meta_url:      (( grab meta.metadata.url ))
+  meta_password: (( grab meta.metadata.password ))
+  access_key:  (( vault meta.vault "/gateway:root_user" ))
+  ca:          (( vault meta.vault "/certs/ca:certificate" ))
+  encrypted:   false
+
+# Links hand out IP addresses, never BOSH DNS names, even on a director that
+# turns use_dns_addresses on.  The API certificate names the node's static
+# IP, and the smoke-tests errand verifies it against the link's address.
+features:
+  use_dns_addresses: false
+
+instance_groups:
+- name: juicefs
+  # One instance.  Every JuiceFS client that holds the background jobs of a
+  # volume must be unique, so a second gateway needs a decision about which
+  # client keeps them.
+  instances: 1
+  azs:       (( grab params.availability_zones || meta.default.azs ))
+  vm_type:   (( grab params.juicefs_vm_type || "default" ))
+  stemcell:  default
+  networks:
+  - name:       (( grab params.juicefs_network || "juicefs" ))
+    static_ips: (( static_ips 0 ))
+  jobs:
+  # The first job to start on a new instance formats the volume.  It runs no
+  # process, and it provides the juicefs link that the other jobs read.
+  - name: juicefs-volume
+    release: juicefs
+    properties:
+      juicefs:
+        volume_name:  (( grab meta.volume ))
+        meta_url:     (( grab meta.metadata.url ))
+        meta_password: (( grab meta.metadata.password ))
+        storage:      s3
+        bucket:       (( grab meta.object_store.bucket_url ))
+        access_key:   (( grab meta.object_store.access_key ))
+        secret_key:   (( grab meta.object_store.secret_key ))
+        ca:           (( grab meta.object_store.ca ))
+        block_size:   (( grab params.block_size   || 4096 ))
+        compress:     (( grab params.compress     || "none" ))
+        hash_prefix:  (( grab params.hash_prefix  || false ))
+        trash_days:   (( grab params.trash_days   || 1 ))
+        capacity:     (( grab params.capacity     || 0 ))
+        inodes:       (( grab params.inodes       || 0 ))
+        upload_limit:   (( grab params.upload_limit   || 0 ))
+        download_limit: (( grab params.download_limit || 0 ))
+
+  - name: juicefs-gateway
+    release: juicefs
+    properties:
+      juicefs:
+        gateway:
+          root_user:     (( vault meta.vault "/gateway:root_user" ))
+          root_password: (( vault meta.vault "/gateway:root_password" ))
+          port:          (( grab meta.gateway_port ))
+          multi_buckets: (( grab params.gateway_multi_buckets || false ))
+          read_only:     (( grab params.gateway_read_only     || false ))
+          cache_size:    (( grab params.cache_size            || 1024 ))
+          # The gateway holds the background jobs of the volume, which are
+          # the trash expiry, the garbage collection, and the metadata
+          # backup.  Keep exactly one client with them on.
+          background_jobs: true
+          # The gateway serves https only.  The probe verifies the
+          # certificate against the kit CA.
+          tls:
+            certificate: (( vault meta.vault "/certs/api:certificate" ))
+            key:         (( vault meta.vault "/certs/api:key" ))
+            ca:          (( vault meta.vault "/certs/ca:certificate" ))
+
+  - name: bpm
+    release: bpm
+
+- name: smoke-tests
+  lifecycle: errand
+  instances: 1
+  # Follow the juicefs instance group's resolved AZs and network, so the
+  # errand lands on the same (ocfp or default) network without repeating the
+  # blueprint's AZ and network logic.
+  azs: (( grab instance_groups.juicefs.azs ))
+  vm_type:  (( grab params.errand_vm_type || params.juicefs_vm_type || "default" ))
+  stemcell: default
+  networks:
+  - name: (( grab instance_groups.juicefs.networks[0].name ))
+  jobs:
+  - name: smoke-tests
+    release: juicefs
+    properties:
+      smoke_tests:
+        timeout_secs: (( grab params.smoke_timeout_secs || 30 ))
+        gateway:
+          port:       (( grab meta.gateway_port ))
+          access_key: (( vault meta.vault "/gateway:root_user" ))
+          secret_key: (( vault meta.vault "/gateway:root_password" ))
+          tls:
+            enabled: true
+            ca:      (( vault meta.vault "/certs/ca:certificate" ))
+
+update:
+  serial:            true
+  canaries:          1
+  canary_watch_time: 30000-600000
+  max_in_flight:     1
+  update_watch_time: 30000-600000
+
+stemcells:
+  - alias:   default
+    os:      (( grab params.stemcell_os      || "ubuntu-noble" ))
+    version: (( grab params.stemcell_version || "latest"        ))

@@ -1,0 +1,39 @@
+---
+# The bundled PostgreSQL metadata engine, which the blueprint loads unless
+# the external-meta feature replaces it.  The URL names the database host by
+# its static IP address, because the metadata connection must not depend on
+# BOSH DNS, and it names the user without a password, which JuiceFS reads
+# from the metadata password setting.  sslmode is disable because the link
+# stays on the deployment's network.
+meta:
+  postgres_host: (( grab instance_groups.postgres.networks[0].static_ips[0] ))
+  postgres_port: (( grab params.postgres_port || 5432 ))
+  metadata:
+    url:      (( concat "postgres://juicefs@" meta.postgres_host ":" meta.postgres_port "/juicefs?sslmode=disable" ))
+    password: (( vault meta.vault "/postgres:password" ))
+
+# The group goes first.  BOSH updates instance groups in manifest order, and
+# the volume pre-start on the juicefs node formats the volume in the metadata
+# database, so the database has to be running before that node starts.
+instance_groups:
+- (( prepend ))
+- name: postgres
+  instances: 1
+  azs:       (( grab instance_groups.juicefs.azs ))
+  vm_type:   (( grab params.postgres_vm_type || params.juicefs_vm_type || "default" ))
+  persistent_disk_type: (( grab params.postgres_disk_type || params.juicefs_disk_type || "default" ))
+  stemcell:  default
+  networks:
+  - name:       (( grab instance_groups.juicefs.networks[0].name ))
+    static_ips: (( static_ips 1 ))
+  jobs:
+  - name: postgres
+    release: postgres
+    properties:
+      databases:
+        port: (( grab meta.postgres_port ))
+        databases:
+        - name: juicefs
+        roles:
+        - name:     juicefs
+          password: (( vault meta.vault "/postgres:password" ))

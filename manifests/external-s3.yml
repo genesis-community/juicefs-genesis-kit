@@ -1,0 +1,11 @@
+---
+# Any S3-compatible object store, in place of the RustFS deployment.  The
+# bucket URL is the full URL that includes the bucket, such as
+# https://s3.example.com/bucket.  params.object_store_ca holds a PEM CA
+# certificate for a store whose certificate the stemcell does not trust.
+meta:
+  object_store:
+    bucket_url: (( vault meta.vault "/object-store:bucket" ))
+    access_key: (( vault meta.vault "/object-store:access_key" ))
+    secret_key: (( vault meta.vault "/object-store:secret_key" ))
+    ca:         (( grab params.object_store_ca || "" ))
