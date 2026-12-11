@@ -1,0 +1,12 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - webdav
+
+genesis:
+  env:      webdav
+  entomb:   false
+
+params: {}

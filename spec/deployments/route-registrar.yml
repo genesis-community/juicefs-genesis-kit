@@ -1,0 +1,12 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - route-registrar
+
+genesis:
+  env:      route-registrar
+  entomb:   false
+
+params: {}

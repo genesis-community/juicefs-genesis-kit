@@ -1,0 +1,7 @@
+rustfs:
+  s3_api_url: https://s3-api-url-from-rustfs-exodus:9000
+  access_key: access-key-from-rustfs-exodus
+  ca: |
+    ca-certificate-from-rustfs-exodus
+secret/dev/release/rustfs/credentials:
+  secret_key: secret-key-from-rustfs-vault

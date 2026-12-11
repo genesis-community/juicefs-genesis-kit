@@ -1,0 +1,13 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - scale-small
+  - scale-large
+
+genesis:
+  env:      scale-two
+  entomb:   false
+
+params: {}

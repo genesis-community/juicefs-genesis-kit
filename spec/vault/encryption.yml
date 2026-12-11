@@ -1,0 +1,20 @@
+secret/encryption/juicefs/certs/api:
+    certificate: <!{meta.vault}/certs/api:certificate!>
+    combined: <!{meta.vault}/certs/api:combined!>
+    key: <!{meta.vault}/certs/api:key!>
+secret/encryption/juicefs/certs/ca:
+    certificate: <!{meta.vault}/certs/ca:certificate!>
+    combined: <!{meta.vault}/certs/ca:combined!>
+    crl: <!{meta.vault}/certs/ca:crl!>
+    key: <!{meta.vault}/certs/ca:key!>
+    serial: <!{meta.vault}/certs/ca:serial!>
+secret/encryption/juicefs/gateway:
+    root_user: <!{meta.vault}/gateway:root_user!>
+    root_password: <!{meta.vault}/gateway:root_password!>
+secret/encryption/juicefs/postgres:
+    password: <!{meta.vault}/postgres:password!>
+secret/encryption/juicefs/encryption/rsa:
+    private: <!{meta.vault}/encryption/rsa:private!>
+    public: <!{meta.vault}/encryption/rsa:public!>
+secret/encryption/juicefs/encryption:
+    passphrase: <!{meta.vault}/encryption:passphrase!>

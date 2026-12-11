@@ -1,0 +1,146 @@
+exodus:
+  access_key: <!{meta.vault}/gateway:root_user!>
+  bosh: scale-large
+  ca: <!{meta.vault}/certs/ca:certificate!>
+  domain: juicefs.bosh
+  encrypted: false
+  features: scale-large
+  iaas: null
+  instances: 1
+  ips:
+  - 10.99.1.16
+  is_director: false
+  meta_password: <!{meta.vault}/postgres:password!>
+  meta_url: postgres://juicefs@10.99.1.17:5432/juicefs?sslmode=disable
+  s3_url: https://10.99.1.16:9000
+  scale: null
+  services: s3
+  use_create_env: false
+  volume_name: juicefs
+features:
+  use_dns_addresses: false
+instance_groups:
+- azs:
+  - z1
+  - z2
+  - z3
+  instances: 1
+  jobs:
+  - name: postgres
+    properties:
+      databases:
+        databases:
+        - name: juicefs
+        port: 5432
+        roles:
+        - name: juicefs
+          password: <!{meta.vault}/postgres:password!>
+    release: postgres
+  name: postgres
+  networks:
+  - name: juicefs
+    static_ips:
+    - 10.99.1.17
+  persistent_disk_type: large
+  stemcell: default
+  vm_type: large
+- azs:
+  - z1
+  - z2
+  - z3
+  instances: 1
+  jobs:
+  - name: juicefs-volume
+    properties:
+      juicefs:
+        access_key: access-key-from-rustfs-exodus
+        block_size: 4096
+        bucket: https://s3-api-url-from-rustfs-exodus:9000/juicefs
+        ca: |
+          ca-certificate-from-rustfs-exodus
+        capacity: 0
+        compress: none
+        download_limit: 0
+        hash_prefix: false
+        inodes: 0
+        meta_password: <!{meta.vault}/postgres:password!>
+        meta_url: postgres://juicefs@10.99.1.17:5432/juicefs?sslmode=disable
+        secret_key: secret-key-from-rustfs-vault
+        storage: s3
+        trash_days: 1
+        upload_limit: 0
+        volume_name: juicefs
+    release: juicefs
+  - name: juicefs-gateway
+    properties:
+      juicefs:
+        gateway:
+          background_jobs: true
+          cache_size: 1024
+          multi_buckets: false
+          port: 9000
+          read_only: false
+          root_password: <!{meta.vault}/gateway:root_password!>
+          root_user: <!{meta.vault}/gateway:root_user!>
+          tls:
+            ca: <!{meta.vault}/certs/ca:certificate!>
+            certificate: <!{meta.vault}/certs/api:certificate!>
+            key: <!{meta.vault}/certs/api:key!>
+    release: juicefs
+  - name: bpm
+    release: bpm
+  name: juicefs
+  networks:
+  - name: juicefs
+    static_ips:
+    - 10.99.1.16
+  stemcell: default
+  vm_type: large
+- azs:
+  - z1
+  - z2
+  - z3
+  instances: 1
+  jobs:
+  - name: smoke-tests
+    properties:
+      smoke_tests:
+        gateway:
+          access_key: <!{meta.vault}/gateway:root_user!>
+          port: 9000
+          secret_key: <!{meta.vault}/gateway:root_password!>
+          tls:
+            ca: <!{meta.vault}/certs/ca:certificate!>
+            enabled: true
+        timeout_secs: 30
+    release: juicefs
+  lifecycle: errand
+  name: smoke-tests
+  networks:
+  - name: juicefs
+  stemcell: default
+  vm_type: large
+name: scale-large-juicefs
+releases:
+- name: juicefs
+  sha1: cf1adfb38f46fba6aaaa6c2d167dd12de1242385
+  url: https://github.com/fivetwenty-io/juicefs-boshrelease/releases/download/v0.1.0/juicefs-0.1.0.tgz
+  version: 0.1.0
+- name: bpm
+  sha1: sha256:51f2eab4b59939db733beb8f7905e461a732cc29d85e54f151f576cd5bf0c414
+  url: https://bosh.io/d/github.com/cloudfoundry/bpm-release?v=1.4.22
+  version: 1.4.22
+- name: postgres
+  sha1: c00282991b51ca0b3a7399c1c96fb18eff907659
+  url: https://bosh.io/d/github.com/cloudfoundry/postgres-release?v=52
+  version: "52"
+stemcells:
+- alias: default
+  os: ubuntu-noble
+  version: latest
+update:
+  canaries: 1
+  canary_watch_time: 30000-600000
+  max_in_flight: 1
+  serial: true
+  update_watch_time: 30000-600000

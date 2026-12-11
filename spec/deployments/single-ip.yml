@@ -1,0 +1,13 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features: []
+
+genesis:
+  env:      single-ip
+  entomb:   false
+
+params:
+  ip: 10.99.1.20
+  postgres_ip: 10.99.1.21

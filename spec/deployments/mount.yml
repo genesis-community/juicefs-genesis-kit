@@ -1,0 +1,12 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - mount
+
+genesis:
+  env:      mount
+  entomb:   false
+
+params: {}

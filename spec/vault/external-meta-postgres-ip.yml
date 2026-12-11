@@ -1,0 +1,16 @@
+secret/external/meta/postgres/ip/juicefs/certs/api:
+    certificate: <!{meta.vault}/certs/api:certificate!>
+    combined: <!{meta.vault}/certs/api:combined!>
+    key: <!{meta.vault}/certs/api:key!>
+secret/external/meta/postgres/ip/juicefs/certs/ca:
+    certificate: <!{meta.vault}/certs/ca:certificate!>
+    combined: <!{meta.vault}/certs/ca:combined!>
+    crl: <!{meta.vault}/certs/ca:crl!>
+    key: <!{meta.vault}/certs/ca:key!>
+    serial: <!{meta.vault}/certs/ca:serial!>
+secret/external/meta/postgres/ip/juicefs/gateway:
+    root_user: <!{meta.vault}/gateway:root_user!>
+    root_password: <!{meta.vault}/gateway:root_password!>
+secret/external/meta/postgres/ip/juicefs/metadata:
+    url: <!{meta.vault}/metadata:url!>
+    password: <!{meta.vault}/metadata:password!>

@@ -1,0 +1,12 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - encryption
+
+genesis:
+  env:      encryption
+  entomb:   false
+
+params: {}

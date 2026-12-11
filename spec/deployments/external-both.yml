@@ -1,0 +1,13 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - external-s3
+  - external-meta
+
+genesis:
+  env:      external-both
+  entomb:   false
+
+params: {}

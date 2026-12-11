@@ -1,0 +1,13 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - external-s3
+
+genesis:
+  env:      external-s3-rustfs-env
+  entomb:   false
+
+params:
+  rustfs_env: other

@@ -1,0 +1,21 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features: []
+
+genesis:
+  env:      dev-release
+  entomb:   false
+
+params:
+  ip: 10.99.1.20
+
+# A locally built dev release uploaded with `genesis <env> b upload-release`.
+# The override names the dev version and nulls the pin's url and checksum,
+# so the director uses the release it already holds.
+releases:
+- name:    juicefs
+  version: 0+dev.1
+  url:     ~
+  sha1:    ~

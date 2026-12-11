@@ -1,0 +1,18 @@
+secret/webdav/juicefs/certs/api:
+    certificate: <!{meta.vault}/certs/api:certificate!>
+    combined: <!{meta.vault}/certs/api:combined!>
+    key: <!{meta.vault}/certs/api:key!>
+secret/webdav/juicefs/certs/ca:
+    certificate: <!{meta.vault}/certs/ca:certificate!>
+    combined: <!{meta.vault}/certs/ca:combined!>
+    crl: <!{meta.vault}/certs/ca:crl!>
+    key: <!{meta.vault}/certs/ca:key!>
+    serial: <!{meta.vault}/certs/ca:serial!>
+secret/webdav/juicefs/gateway:
+    root_user: <!{meta.vault}/gateway:root_user!>
+    root_password: <!{meta.vault}/gateway:root_password!>
+secret/webdav/juicefs/postgres:
+    password: <!{meta.vault}/postgres:password!>
+secret/webdav/juicefs/webdav:
+    user: <!{meta.vault}/webdav:user!>
+    password: <!{meta.vault}/webdav:password!>

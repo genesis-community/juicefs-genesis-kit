@@ -1,0 +1,18 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - webdav
+  - mount
+  - encryption
+  - route-registrar
+  - scale-small
+
+genesis:
+  env:      all-features
+  entomb:   false
+
+params:
+  ip: 10.99.1.20
+  postgres_ip: 10.99.1.21
