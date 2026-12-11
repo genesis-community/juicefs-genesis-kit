@@ -73,7 +73,7 @@ We can point at a different RustFS deployment with `params.rustfs_env`, and at a
 
 ## Deploying a development release
 
-The pin file at `manifests/releases/juicefs.yml` names the final 0.1.0 release and its sha1. The GitHub repository is private, so a director that cannot reach it needs the tarball uploaded by hand. To deploy a locally built release, we upload it to the director and override the pin in the environment file.
+The pin file at `manifests/releases/juicefs.yml` names the final 0.1.0 release and its sha1. A director downloads the tarball from that URL at deploy time. To deploy a locally built release, we upload it to the director and override the pin in the environment file.
 
 ```bash
 genesis lab-juicefs b upload-release path/to/juicefs-0+dev.1.tgz
