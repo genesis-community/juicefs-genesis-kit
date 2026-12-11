@@ -1,0 +1,102 @@
+---
+name:    juicefs
+version: 0.1.0
+
+author:
+  - Wayne Seguin <weseguin@fivetwenty.io>
+code:    https://github.com/genesis-community/juicefs-genesis-kit
+docs:    https://genesisproject.io/docs/
+
+genesis_version_min: 3.1.0
+
+services:
+- s3
+
+supports:
+- aws
+- azure
+- gcp
+- openstack
+- pve
+- vsphere
+- stackit
+
+required_configs:
+  # The manifest takes static IPs from the cloud config network, and the
+  # check hook confirms the vm type, network, and disk type it names.
+  cloud: [ blueprint, manifest, check ]
+
+credentials:
+  base:
+    # The root user and password of the S3 gateway.  The gateway accepts
+    # this pair as the S3 access key and secret key.  They are fixed, so that
+    # `genesis rotate-secrets` leaves them alone, because every S3 client
+    # holds them.  The user is at least 3 characters and the password at
+    # least 8, which the release enforces.
+    gateway:
+      root_user:     random 20 allowed-chars a-zA-Z0-9 fixed
+      root_password: random 40 allowed-chars a-zA-Z0-9 fixed
+
+  # The bundled PostgreSQL metadata engine, which exists unless the
+  # external-meta feature replaces it.  The features hook adds this virtual
+  # feature.  The password is alphanumeric, because it travels in the
+  # environment of every JuiceFS process.
+  +bundled-meta:
+    postgres:
+      password: random 32 allowed-chars a-zA-Z0-9 fixed
+
+  webdav:
+    webdav:
+      user:     random 16 allowed-chars a-zA-Z0-9 fixed
+      password: random 40 allowed-chars a-zA-Z0-9 fixed
+
+  # Encryption at rest can only be chosen when the volume is first
+  # formatted, and a lost key or passphrase makes the data unrecoverable, so
+  # both are fixed.  The private key goes to juicefs.encryption.rsa_key, and
+  # the passphrase goes to every client of the volume.
+  encryption:
+    encryption/rsa: rsa 4096 fixed
+    encryption:
+      passphrase: random 48 allowed-chars a-zA-Z0-9 fixed
+
+certificates:
+  base:
+    certs:
+      ca: { valid_for: 10y }
+      # The API certificate secures the S3 gateway and the WebDAV server, and
+      # gorouter verifies it when the route-registrar feature is on.  It
+      # names the node's static IP address as well as the domain, because
+      # clients and the smoke-tests errand dial the address.  The blueprint
+      # writes that address to meta.api_cert_ip whenever params.ip or the
+      # ocfp reservation supplies it, and the slot drops out otherwise.
+      api:
+        valid_for: 2y
+        names:
+          - "${meta.domain}"
+          - 127.0.0.1
+          - "${maybe:meta.api_cert_ip}"
+
+provided:
+  # The external-s3 feature takes any S3-compatible object store from these
+  # values, and skips the lookup of the RustFS deployment.
+  external-s3:
+    object-store:
+      keys:
+        bucket:
+          prompt: "Bucket URL of the object store, for example https://s3.example.com/bucket"
+          sensitive: false
+        access_key:
+          prompt: "Access key of the object store"
+        secret_key:
+          prompt: "Secret key of the object store"
+
+  # The external-meta feature takes any JuiceFS metadata engine from these
+  # values, and drops the bundled PostgreSQL.
+  external-meta:
+    metadata:
+      keys:
+        url:
+          prompt: "Metadata URL with no password, for example postgres://juicefs@db.example.com:5432/juicefs"
+          sensitive: false
+        password:
+          prompt: "Password of the metadata engine user"

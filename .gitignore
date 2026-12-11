@@ -1,0 +1,8 @@
+*.tar.gz
+*.tgz
+dev_releases/
+.genesis/
+*.swp
+.DS_Store
+manifests/network.dynamic.yml
+manifests/object-store.dynamic.yml
