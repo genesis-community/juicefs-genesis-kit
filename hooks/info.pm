@@ -32,7 +32,7 @@ sub perform {
 	info("  Volume:         %s", $exodus->{volume_name} || $unset);
 	info("  S3 gateway URL: %s", $exodus->{s3_url}     || $unset);
 	info("  WebDAV URL:     %s", $exodus->{webdav_url} || 'not enabled');
-	info("  Mount point:    %s", $exodus->{mount_point} || 'not enabled');
+	info("  Mount point:    %s", $exodus->{mount_point} || '/var/vcap/data/juicefs-volume/mount');
 	info("  Metadata URL:   %s", $exodus->{meta_url}   || $unset);
 	info("  Encrypted:      %s", ($exodus->{encrypted} && $exodus->{encrypted} ne 'false') ? 'yes' : 'no');
 	info("  Access key:     (stored in vault at %sgateway:root_user)", $vault_path);

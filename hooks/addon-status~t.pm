@@ -21,25 +21,19 @@ sub init {
 # cmd_details - Short description shown in genesis do --list {{{
 sub cmd_details {
   return
-    "Run `juicefs status` on the node, which prints the volume's settings and its sessions.\n".
+    "Run the launcher's `admin status` on the node, which prints the volume's settings and its sessions.\n".
     "The metadata password stays on the node and never reaches a command line.";
 }
 # }}}
 
 # _remote_command - the command that runs on the node {{{
-# The job's env.sh holds the metadata password, readable by root only, so the
-# command runs under sudo and sources it there.  meta_url carries no
-# password, so it may sit on the command line.
+# The launcher reads the volume job's config.json, which holds the metadata
+# URL and password and the object store settings, and it hands them to
+# JuiceFS through the environment.  config.json is readable by root only, so
+# the command runs under sudo, and nothing secret reaches a command line.
 sub _remote_command {
-  my ($class, $meta_url) = @_;
-  (my $quoted = $meta_url) =~ s/'/'\\''/g;
-  return join(' ',
-    'sudo -n bash -c',
-    q{'. /var/vcap/jobs/juicefs-volume/config/env.sh;},
-    q{export HOME=/var/vcap/data/juicefs-volume/home;},
-    qq{exec /var/vcap/packages/juicefs/bin/juicefs --no-agent status "\$1"'},
-    q{_}, qq{'$quoted'},
-  );
+  return 'sudo -n /var/vcap/packages/juicefs-launcher/bin/juicefs-launcher admin '.
+    '/var/vcap/jobs/juicefs-volume/config/config.json status';
 }
 # }}}
 
@@ -49,18 +43,13 @@ sub perform {
   return 1 if $self->completed;
 
   my $env = $self->env;
-  my $meta_url = scalar($env->exodus_lookup('meta_url', undef));
-  bail(
-    "Could not read meta_url from the exodus data of %s.\n".
-    "Deploy the environment at least once first.", $env->name
-  ) unless $meta_url;
 
   info("");
-  info("Running #C{juicefs status} on #C{juicefs/0}...");
+  info("Running #C{juicefs-launcher admin status} on #C{juicefs/0}...");
   my ($out, $rc, $err) = $env->bosh->execute(
     { stderr => 0, deployment => $env->deployment_name },
     'ssh', 'juicefs/0', '--results',
-    '--command', ref($self)->_remote_command($meta_url),
+    '--command', ref($self)->_remote_command,
   );
   bail("juicefs status failed (exit %s):\n%s", $rc // 'unknown', join("\n", grep {defined} $out, $err))
     if !defined($rc) || $rc != 0;

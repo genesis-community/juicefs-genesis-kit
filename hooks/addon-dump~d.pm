@@ -29,8 +29,13 @@ sub cmd_details {
 # }}}
 
 # _remote_command - the command that runs on the node {{{
-# The dump goes to a root-only directory on the persistent-free data disk,
-# and the command prints the path of the file it wrote.
+# The launcher's admin mode has no dump, so the command runs juicefs itself.
+# The gateway job's env.sh holds the metadata password as META_PASSWORD, and
+# the CA bundle and the encryption passphrase that the volume needs, and
+# only root can read it, so the command sources it under sudo.  meta_url
+# carries no password, so it may sit on the command line.  The dump goes to
+# a root-only directory on the persistent-free data disk, and the command
+# prints the path of the file it wrote.
 sub _remote_command {
   my ($class, $meta_url, $stamp) = @_;
   (my $quoted = $meta_url) =~ s/'/'\\''/g;
@@ -38,9 +43,9 @@ sub _remote_command {
   my $file = "$dir/dump-$stamp.json.gz";
   return join(' ',
     'sudo -n bash -c',
-    qq{'set -e; . /var/vcap/jobs/juicefs-volume/config/env.sh;},
-    q{export HOME=/var/vcap/data/juicefs-volume/home;},
-    qq{install -d -m 0700 $dir;},
+    q{'set -e; . /var/vcap/jobs/juicefs-gateway/config/env.sh;},
+    qq{install -d -m 0700 $dir $dir/home;},
+    qq{export HOME=$dir/home;},
     qq{/var/vcap/packages/juicefs/bin/juicefs --no-agent dump "\$1" $file;},
     qq{echo JUICEFS_DUMP=$file'},
     q{_}, qq{'$quoted'},
