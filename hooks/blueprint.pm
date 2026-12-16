@@ -169,6 +169,13 @@ sub _refuse_invalid_combinations {
 		defined(scalar($self->env->lookup("params.$_", undef)))
 	} qw/postgres_ip postgres_vm_type postgres_disk_type/;
 
+	bail(
+		"The #c{mount} feature mounts the volume with the release's juicefs-volume job, " .
+		"which has no read-only option, so it ignores #c{params.mount_read_only}.  " .
+		"Remove it."
+	) if $self->want_feature('mount')
+		&& defined(scalar($self->env->lookup('params.mount_read_only', undef)));
+
 	my $instances = scalar($self->env->lookup('params.instances', undef));
 	bail(
 		"The JuiceFS kit deploys one node, because only one client of a volume " .

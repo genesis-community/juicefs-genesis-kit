@@ -1,7 +1,10 @@
 ---
 # Encryption at rest.  The volume encrypts its objects with a key that the
 # first format fixes, so the feature must be on before the first deploy.
-# The key and its passphrase are fixed secrets and never rotate.
+# The key and its passphrase are fixed secrets and never rotate.  The volume
+# job stores the key when it formats the volume, and it shares the passphrase
+# with the gateway and WebDAV jobs through the juicefs_mount link, so only the
+# volume job names them here.
 exodus:
   encrypted: true
 

@@ -1,0 +1,13 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - mount
+
+genesis:
+  env:      mount-read-only
+  entomb:   false
+
+params:
+  mount_read_only: true

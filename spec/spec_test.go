@@ -185,6 +185,10 @@ var _ = Describe("JuiceFS Kit", func() {
 			OutputMatchers: refusedEverywhere("supports PostgreSQL and MySQL metadata only"),
 		})
 		Test(Environment{
+			Name: "mount-read-only", CloudConfig: "aws", CPI: "aws", Exodus: "mount",
+			OutputMatchers: refusedEverywhere("has no read-only option"),
+		})
+		Test(Environment{
 			Name: "external-s3-rustfs-env", CloudConfig: "aws", CPI: "aws",
 			OutputMatchers: refusedEverywhere("takes the object store from Vault"),
 		})

@@ -1,9 +1,12 @@
 ---
-# Mount the volume on the juicefs instance itself.  The mount job reads the
-# volume from the juicefs link.  The smoke-tests errand runs on its own VM,
-# so it cannot check this mount.  Another deployment mounts the same volume
-# by colocating its own juicefs-mount job and using the exodus data this kit
-# publishes.
+# Where the volume is mounted on the juicefs node.  The release's
+# juicefs-volume job always mounts the volume, whether or not this feature is
+# on, so the feature only chooses the mount point and publishes it in the
+# exodus data.  The smoke-tests errand runs on its own VM, so it cannot check
+# this mount, and the status addon reports on it instead.  Another deployment
+# mounts the same volume by consuming the shared juicefs_mount link, or by
+# colocating its own juicefs-volume job with the same metadata and storage
+# settings.
 meta:
   mount_point: (( grab params.mount_point || "/var/vcap/store/juicefs-mount/mnt" ))
 
@@ -13,11 +16,8 @@ exodus:
 instance_groups:
 - name: juicefs
   jobs:
-  - name: juicefs-mount
-    release: juicefs
+  - name: juicefs-volume
     properties:
       juicefs:
-        mount:
-          point:      (( grab meta.mount_point ))
-          read_only:  (( grab params.mount_read_only || false ))
-          cache_size: (( grab params.cache_size || 1024 ))
+        volume:
+          mount_point: (( grab meta.mount_point ))

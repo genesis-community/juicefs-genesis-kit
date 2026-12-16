@@ -78,6 +78,7 @@ instance_groups:
           hash_prefix: false
           initialize: true
           inodes: 0
+          mount_point: /var/vcap/store/juicefs-mount/mnt
           name: juicefs
           trash_days: 1
           upload_limit_mbps: 0
@@ -114,14 +115,6 @@ instance_groups:
             key: <!{meta.vault}/certs/api:key!>
           user: <!{meta.vault}/webdav:user!>
     release: juicefs-ocfp
-  - name: juicefs-mount
-    properties:
-      juicefs:
-        mount:
-          cache_size: 1024
-          point: /var/vcap/store/juicefs-mount/mnt
-          read_only: false
-    release: juicefs
   name: juicefs
   networks:
   - name: ocfp-all-features.juicefs.net-juicefs
