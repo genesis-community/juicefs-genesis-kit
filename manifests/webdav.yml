@@ -18,6 +18,7 @@ instance_groups:
           user:     (( vault meta.vault "/webdav:user" ))
           password: (( vault meta.vault "/webdav:password" ))
           port:     (( grab meta.webdav_port ))
+          metrics_address: (( grab params.webdav_metrics_address || "127.0.0.1:9568" ))
           read_only: (( grab params.webdav_read_only || false ))
           cache_size: (( grab params.cache_size || 1024 ))
           tls:

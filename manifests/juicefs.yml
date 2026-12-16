@@ -75,6 +75,17 @@ instance_groups:
           inodes:         (( grab params.inodes         || 0 ))
           upload_limit_mbps:   (( grab params.upload_limit   || 0 ))
           download_limit_mbps: (( grab params.download_limit || 0 ))
+          # The mount owns the background jobs, so it also owns the hourly
+          # metadata backups that the gateway took in release 0.1.0.  The
+          # release default is 0, which turns them off.  Set 0, or a value
+          # from 300 to 31536000, to change it.
+          backup_meta: (( grab params.backup_meta || 3600 ))
+          # Every JuiceFS process on the VM needs its own metrics port,
+          # because the default of 9567 collides with the gateway's.  The
+          # gateway keeps 9567, WebDAV keeps 9568, and the mount takes 9569.
+          # All three listen on loopback, so a Prometheus kit that scrapes
+          # them from another VM sets a routable address in the params.
+          metrics_address: (( grab params.mount_metrics_address || "127.0.0.1:9569" ))
         metadata: (( grab meta.metadata ))
         storage:
           type:       s3
@@ -91,6 +102,7 @@ instance_groups:
           root_user:     (( vault meta.vault "/gateway:root_user" ))
           root_password: (( vault meta.vault "/gateway:root_password" ))
           port:          (( grab meta.gateway_port ))
+          metrics_address: (( grab params.gateway_metrics_address || "127.0.0.1:9567" ))
           multi_buckets: (( grab params.gateway_multi_buckets || false ))
           read_only:     (( grab params.gateway_read_only     || false ))
           cache_size:    (( grab params.cache_size            || 1024 ))

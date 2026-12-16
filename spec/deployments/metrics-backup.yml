@@ -1,0 +1,18 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - webdav
+
+genesis:
+  env:      metrics-backup
+  entomb:   false
+
+# The metadata backups are off, and every process listens on a routable
+# address that a Prometheus kit can scrape.
+params:
+  backup_meta:             0
+  mount_metrics_address:   0.0.0.0:19569
+  gateway_metrics_address: 0.0.0.0:19567
+  webdav_metrics_address:  0.0.0.0:19568

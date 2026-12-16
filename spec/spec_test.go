@@ -70,6 +70,7 @@ var _ = Describe("JuiceFS Kit", func() {
 		Test(Environment{Name: "webdav", CloudConfig: "aws", CPI: "aws", Exodus: "webdav"})
 		Test(Environment{Name: "mount", CloudConfig: "aws", CPI: "aws", Exodus: "mount"})
 		Test(Environment{Name: "encryption", CloudConfig: "aws", CPI: "aws", Exodus: "encryption"})
+		Test(Environment{Name: "metrics-backup", CloudConfig: "aws", CPI: "aws", Exodus: "metrics-backup"})
 		Test(Environment{Name: "route-registrar", CloudConfig: "aws", CPI: "aws", Exodus: "route-registrar"})
 		Test(Environment{Name: "scale-small", CloudConfig: "aws-scale", CPI: "aws", Exodus: "scale-small"})
 		Test(Environment{Name: "scale-medium", CloudConfig: "aws-scale", CPI: "aws", Exodus: "scale-medium"})

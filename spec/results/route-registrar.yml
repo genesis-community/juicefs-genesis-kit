@@ -96,6 +96,7 @@ instance_groups:
           secret_key: secret-key-from-rustfs-vault
           type: s3
         volume:
+          backup_meta: 3600
           block_size_kib: 4096
           capacity_gib: 0
           compression: none
@@ -103,6 +104,7 @@ instance_groups:
           hash_prefix: false
           initialize: true
           inodes: 0
+          metrics_address: 127.0.0.1:9569
           name: juicefs
           trash_days: 1
           upload_limit_mbps: 0
@@ -113,6 +115,7 @@ instance_groups:
         gateway:
           background_jobs: false
           cache_size: 1024
+          metrics_address: 127.0.0.1:9567
           multi_buckets: false
           port: 9000
           read_only: false
