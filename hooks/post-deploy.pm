@@ -42,6 +42,18 @@ sub perform {
 
   my $env = $self->env;
 
+  # cf-volume-service drops the S3 gateway, so there is nothing to probe.
+  # The broker has to be known to Cloud Controller instead.
+  if ($self->want_feature('cf-volume-service')) {
+    $self->_register_broker;
+    info("");
+    info(
+      "For deployment details, run:\n".
+      "  #G{genesis info $ENV{GENESIS_ENVIRONMENT}}\n"
+    );
+    return $self->done(1);
+  }
+
   # Read the exodus data this deploy just exported.  exodus_lookup returns
   # a value and key pair in list context, so each call is made scalar.
   my $s3_url     = scalar($env->exodus_lookup('s3_url', undef))     // '(unknown)';
@@ -98,6 +110,38 @@ sub perform {
   );
 
   return $self->done(1);
+}
+# }}}
+
+# _register_broker - run the register-broker errand {{{
+# The errand creates the broker in Cloud Controller, or updates it when it
+# exists, so it also carries a rotated broker password.  Cloud Controller
+# accepts the broker before the cf kit turns volume services on, so the
+# first deploy registers it as well.  A failure is a warning, because the
+# deploy itself succeeded, and the errand can run again on its own.
+sub _register_broker {
+  my ($self) = @_;
+  my $env  = $self->env;
+  my $name = scalar($env->exodus_lookup('cf_volume_service_broker_name', undef)) // 'juicefs';
+
+  info("  Registering the #C{%s} broker with Cloud Foundry...", $name);
+  my ($out, $rc) = eval {
+    $env->bosh->execute(
+      { stderr => 0, deployment => $env->deployment_name },
+      'run-errand', 'register-broker',
+    );
+  };
+  if (!$@ && defined($rc) && $rc == 0) {
+    info("    #g{[ok]} registered the #C{%s} broker", $name);
+    return 1;
+  }
+  info(
+    "    #Y{[warn]} could not register the broker (%s).  Run it again with:\n" .
+    "      #G{genesis %s b run-errand register-broker}",
+    $@ ? 'bosh run-errand failed' : 'exit '.($rc // 'unknown'),
+    $ENV{GENESIS_ENVIRONMENT}
+  );
+  return 0;
 }
 # }}}
 

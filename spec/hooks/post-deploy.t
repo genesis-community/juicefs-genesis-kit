@@ -57,6 +57,10 @@ package StubBosh {
 			die "ssh failed\n" if !ref($answer) && $answer eq 'die';
 			return @$answer;
 		}
+		if ($args[0] eq 'run-errand' && exists($self->{errand})) {
+			die "errand failed\n" if !ref($self->{errand}) && $self->{errand} eq 'die';
+			return @{$self->{errand}};
+		}
 		die "unexpected bosh command: @args\n";
 	}
 }
@@ -130,6 +134,51 @@ for my $case ([1, undef, 'a failed deploy'], [undef, undef, 'a missing return co
 		instances_json => instances_json('juicefs/a'), ssh => {'juicefs/a' => $ok_marker},
 	});
 	is_deeply([ssh_targets($bosh)], ['juicefs/a'], 'GENESIS_DEPLOY_RC=0 counts as a successful deploy');
+}
+
+# ---- cf-volume-service ---------------------------------------------------
+
+# With cf-volume-service there is no S3 gateway to probe, so the hook
+# registers the broker with Cloud Controller instead.  A failed registration
+# is a warning that names the command to run it again, because the deploy
+# itself succeeded.
+sub errand_calls { grep {$_->[1] eq 'run-errand'} $_[0]->calls }
+my %cf_exodus = (
+	instances => 1,
+	cf_volume_service_broker_name => 'juicefs',
+	cf_volume_service_deployment  => 'spec-juicefs',
+);
+
+{
+	my ($hook, $bosh, $out, $result) = run_hook(
+		rc => 0, features => ['cf-volume-service'], exodus => {%cf_exodus},
+		bosh => {errand => ["Task 7 | Succeeded\n", 0]},
+	);
+	is($result, 1, 'cf-volume-service completes the hook');
+	my @errands = errand_calls($bosh);
+	is(scalar(@errands), 1, 'cf-volume-service runs one errand');
+	is_deeply([@{$errands[0]}[1 .. $#{$errands[0]}]], ['run-errand', 'register-broker'],
+		'cf-volume-service runs the register-broker errand');
+	is($errands[0][0]{deployment}, 'spec-juicefs', 'the errand runs against this deployment');
+	is(scalar(grep {$_->[1] eq 'ssh'} $bosh->calls), 0, 'cf-volume-service probes no gateway');
+	unlike($out, qr/S3 gateway URL/, 'cf-volume-service prints no S3 gateway URL');
+	like($out, qr/registered the #C\{juicefs\} broker/, 'cf-volume-service reports the registration');
+}
+
+for my $case ([["", 1, "Task 7 | Failed\n"], 'a failed errand'], ['die', 'an errand that cannot run']) {
+	my ($answer, $name) = @$case;
+	my ($hook, $bosh, $out, $result) = run_hook(
+		rc => 0, features => ['cf-volume-service'], exodus => {%cf_exodus},
+		bosh => {errand => $answer},
+	);
+	is($result, 1, "$name still completes the hook");
+	like($out, qr/\[warn\].*could not register the broker/, "$name is reported as a warning");
+	like($out, qr/genesis spec-juicefs b run-errand register-broker/, "$name names the command to run it again");
+}
+
+{
+	my ($hook, $bosh, $out) = run_hook(rc => 1, features => ['cf-volume-service'], exodus => {%cf_exodus});
+	is(scalar($bosh->calls), 0, 'a failed deploy registers no broker');
 }
 
 # ---- targets -------------------------------------------------------------
