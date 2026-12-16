@@ -55,9 +55,12 @@ credentials:
   # Encryption at rest can only be chosen when the volume is first
   # formatted, and a lost key or passphrase makes the data unrecoverable, so
   # both are fixed.  The private key goes to juicefs.encryption.rsa_key, and
-  # the passphrase goes to every client of the volume.
+  # the passphrase goes to every client of the volume.  Genesis can only
+  # generate an RSA key with no passphrase, so the blueprint hook creates the
+  # key at encryption/rsa, protected by the passphrase, and kit.yml leaves it
+  # out.  The hook also creates the passphrase when it is missing, with the
+  # same length and characters that this entry asks for.
   encryption:
-    encryption/rsa: rsa 4096 fixed
     encryption:
       passphrase: random 48 allowed-chars a-zA-Z0-9 fixed
 

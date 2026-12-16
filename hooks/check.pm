@@ -26,6 +26,7 @@ sub perform {
 
 	$ok = 0 unless $self->check_cloud_config;
 	$ok = 0 unless $self->check_external_meta;
+	$ok = 0 unless $self->check_encryption;
 	$ok = 0 unless $self->check_object_store;
 	$ok = 0 unless $self->check_route_registrar;
 	$ok = 0 unless $self->check_cf_volume_service;
@@ -187,6 +188,30 @@ sub _release_0_1_metadata_params {
 	push @params, "metadata_options: " . join('&', @options) if @options;
 	return "$intro.  Set these params in the environment file: " . join(', ', @params) .
 		($had_password ? ".  The URL carried a password, which this message does not print, so keep it only at metadata:password" : '');
+}
+# }}}
+
+# check_encryption - warn about a key that no passphrase protects {{{
+# New environments get a key that the passphrase protects.  An environment
+# that formatted its volume under an earlier kit holds an unprotected key,
+# and the volume cannot change keys, so this check warns and never fails.
+sub check_encryption {
+	my ($self) = @_;
+	return 1 unless $self->want_feature('encryption');
+
+	$self->start_check('encryption');
+
+	my $vault = eval {$self->env->vault};
+	my $key = $vault ? $vault->get($self->env->secrets_base . 'encryption/rsa', 'private') : undef;
+	return $self->check_result('encryption', 'passed') unless defined($key) && $key ne '';
+	return $self->check_result('encryption', 'passed') if $key =~ /ENCRYPTED/;
+
+	return $self->check_result('encryption', 'warning',
+		"the RSA key at encryption/rsa:private is not passphrase-protected, so the passphrase " .
+		"adds nothing to it, and anyone who can read it from Vault can decrypt the volume's data. " .
+		"The volume was formatted with this key and cannot change it, so we leave it as it is, " .
+		"and we keep Vault access to this path narrow"
+	);
 }
 # }}}
 

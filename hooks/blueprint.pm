@@ -8,7 +8,8 @@ BEGIN {push @INC, $ENV{GENESIS_LIB} ? $ENV{GENESIS_LIB} : $ENV{HOME}.'/.genesis/
 
 use parent qw(Genesis::Hook::Blueprint);
 
-use Genesis qw/bail info warning error mkfile_or_fail count_nouns/;
+use Genesis qw/bail info warning error mkfile_or_fail count_nouns run/;
+use File::Temp qw/tempdir/;
 use Socket qw/inet_pton AF_INET AF_INET6/;
 
 sub init {
@@ -23,6 +24,7 @@ sub perform {
 	return 1 if $self->completed;
 
 	$self->_refuse_invalid_combinations;
+	$self->_ensure_encryption_key;
 
 	my $bundled_meta = !$self->want_feature('external-meta');
 	my $external_s3  = $self->want_feature('external-s3');
@@ -124,6 +126,101 @@ sub perform {
 
 	return $self->done(1);
 }
+
+# _ensure_encryption_key - an RSA key that the passphrase protects {{{
+# Genesis can only generate an RSA key with no passphrase, so the kit does not
+# declare the encryption key in kit.yml, and this hook creates it before
+# Genesis builds its secrets plan.  It writes only when the key is missing, so
+# a volume that was formatted with an existing key keeps that key, and the
+# check hook warns when that key has no protection.  The passphrase is made
+# here too when it is missing, because the key needs it first.
+#
+# The JuiceFS client reads the traditional PEM format, with its Proc-Type
+# header, and not the PKCS#8 format that newer OpenSSL writes by default.
+# Neither the key nor the passphrase reaches a command line.  openssl takes
+# the passphrase from the environment, and the safe commands name files in a
+# private temporary directory, which is removed at the end.
+sub _ensure_encryption_key {
+	my ($self) = @_;
+	return 1 unless $self->want_feature('encryption');
+
+	my $vault = eval {$self->env->vault};
+	return 1 unless $vault;
+	my $base = $self->env->secrets_base;
+	return 1 if $vault->has("${base}encryption/rsa", 'private');
+
+	my $dir = tempdir('juicefs-key-XXXXXX', TMPDIR => 1, CLEANUP => 1);
+	chmod 0700, $dir;
+
+	my $passphrase = $vault->has("${base}encryption", 'passphrase')
+		? $vault->get("${base}encryption", 'passphrase')
+		: undef;
+	my $fresh = !defined($passphrase) || $passphrase eq '';
+	$passphrase = _random_alphanumeric(48) if $fresh;
+
+	my $env = sub {+{env => {JUICEFS_KEY_PASSPHRASE => $passphrase}, redact_env => 1, stderr => 0}};
+	my $key = "$dir/key";
+	my $pub = "$dir/pub";
+	my ($out, $rc) = run($env->(), 'openssl genrsa -aes256 -traditional -passout env:JUICEFS_KEY_PASSPHRASE -out "$1" 4096', $key);
+	($out, $rc) = run($env->(), 'openssl genrsa -aes256 -passout env:JUICEFS_KEY_PASSPHRASE -out "$1" 4096', $key) if $rc;
+	bail("Could not generate the encryption key with openssl.") if $rc || !-s $key;
+
+	my $pem = _slurp($key);
+	bail(
+		"openssl wrote the encryption key in a format that the JuiceFS client cannot read. " .
+		"It needs the traditional PEM format with a Proc-Type header."
+	) unless $pem =~ /Proc-Type: 4,ENCRYPTED/;
+
+	($out, $rc) = run($env->(), 'openssl rsa -passin env:JUICEFS_KEY_PASSPHRASE -in "$1" -pubout -out "$2"', $key, $pub);
+	bail("Could not derive the public encryption key with openssl.") if $rc || !-s $pub;
+
+	my @pairs;
+	if ($fresh) {
+		my $file = "$dir/passphrase";
+		_write_private($file, $passphrase);
+		my ($sout, $src) = $vault->query({redact_output => 1}, 'set', "${base}encryption", "passphrase\@$file");
+		bail("Could not store the encryption passphrase in Vault.") if $src;
+	}
+	my ($sout, $src) = $vault->query({redact_output => 1}, 'set', "${base}encryption/rsa", "private\@$key", "public\@$pub");
+	bail("Could not store the encryption key in Vault.") if $src;
+
+	info("#G{[ok]} created a passphrase-protected RSA key for the volume at #C{%sencryption/rsa}", $base);
+	return 1;
+}
+
+sub _random_alphanumeric {
+	my ($length) = @_;
+	my @chars = ('a'..'z', 'A'..'Z', 0..9);
+	open(my $fh, '<:raw', '/dev/urandom') or bail("Could not read /dev/urandom for the passphrase.");
+	my $text = '';
+	while (length($text) < $length) {
+		read($fh, my $byte, 1) or bail("Could not read /dev/urandom for the passphrase.");
+		my $n = ord($byte);
+		next if $n >= 248; # 248 is the largest multiple of 62 below 256, so no character is favored
+		$text .= $chars[$n % 62];
+	}
+	close $fh;
+	return $text;
+}
+
+sub _slurp {
+	my ($file) = @_;
+	open(my $fh, '<', $file) or bail("Could not read %s: %s", $file, $!);
+	local $/;
+	my $text = <$fh>;
+	close $fh;
+	return $text;
+}
+
+sub _write_private {
+	my ($file, $text) = @_;
+	my $old = umask(0077);
+	open(my $fh, '>', $file) or bail("Could not write %s: %s", $file, $!);
+	print $fh $text;
+	close $fh;
+	umask($old);
+}
+# }}}
 
 # rustfs_secrets_base - the Vault path of the RustFS deployment's secrets {{{
 # RustFS keeps its secret key only in Vault, at credentials:secret_key under
