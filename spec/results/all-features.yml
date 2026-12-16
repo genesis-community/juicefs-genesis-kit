@@ -67,9 +67,6 @@ instance_groups:
   networks:
   - name: juicefs
     static_ips:
-    - 10.99.1.17
-  - name: juicefs
-    static_ips:
     - 10.99.1.21
   persistent_disk_type: small
   stemcell: default
@@ -90,7 +87,7 @@ instance_groups:
           rsa_key: <!{meta.vault}/encryption/rsa:private!>
         metadata:
           database: juicefs
-          host: 10.99.1.17
+          host: 10.99.1.21
           options: sslmode=disable
           password: <!{meta.vault}/postgres:password!>
           port: 5432

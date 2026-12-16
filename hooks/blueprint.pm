@@ -284,7 +284,10 @@ sub _params_network_fragment {
 	$fragment .= "- name: juicefs\n  networks:\n"
 		. "  - name: (( grab params.juicefs_network || \"juicefs\" ))\n    static_ips:\n    - $ip\n"
 		if defined($ip);
-	$fragment .= "- name: postgres\n  networks:\n"
+	# The bundled fragment already names the network with another expression,
+	# and spruce does not merge two unresolved expressions into one entry, so
+	# the entry replaces the list, as the ocfp fragment does.
+	$fragment .= "- name: postgres\n  networks:\n  - (( replace ))\n"
 		. "  - name: (( grab params.juicefs_network || \"juicefs\" ))\n    static_ips:\n    - $pip\n"
 		if defined($pip);
 	return $fragment . $self->_address_fragment($ip, $pip);
