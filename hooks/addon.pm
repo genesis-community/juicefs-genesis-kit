@@ -16,14 +16,16 @@ use Genesis qw/bail/;
 
 # Supported addons:
 #   smoke  (s) - run the smoke-tests BOSH errand
-#   status (t) - run `juicefs status` against the metadata engine
+#   status (t) - run the launcher's `admin status` on the node
 #   mc     (m) - configure an mc alias for the S3 gateway
 #   dump   (d) - write a metadata dump on the node
+#   rotate-keys (r) - apply the object store keys of the manifest to the volume
 my %SHORTCUTS = (
   s => 'smoke',
   t => 'status',
   m => 'mc',
   d => 'dump',
+  r => 'rotate-keys',
 );
 
 # init - enforce a minimum Genesis version {{{
@@ -37,7 +39,7 @@ sub init {
 
 # valid_addons - return the list of supported addon command names {{{
 sub valid_addons {
-  return qw/smoke status mc dump/;
+  return qw/smoke status mc dump rotate-keys/;
 }
 # }}}
 
