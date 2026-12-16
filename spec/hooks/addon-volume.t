@@ -2,9 +2,11 @@
 # Proves that the status and dump addons run the right commands
 # on the juicefs node, through the layout of the juicefs-ocfp release.  The
 # status and rotate-keys addons go through the launcher's admin mode against
-# the volume job's config.json, and the dump addon sources the gateway job's
-# env.sh, which holds the metadata password, because the admin mode has no
-# dump.  Neither may put a secret on a command line or in what it prints.
+# the volume job's config.json.  The admin mode has no dump, so the dump
+# addon sources the gateway job's env.sh where the gateway runs, and
+# otherwise copies the metadata settings from the environment the launcher
+# gave the volume job's JuiceFS client.  Neither may put a secret on a
+# command line or in what it prints.
 #
 # Each case hands the hook a stub environment whose BOSH object records the
 # ssh call.  Run it with `prove spec/hooks` or `perl spec/hooks/addon-volume.t`.
@@ -106,13 +108,21 @@ my $config   = '/var/vcap/jobs/juicefs-volume/config/config.json';
 
 {
 	my $cmd = $class{dump}->_remote_command($meta_url, '20261216T000000Z');
-	like($cmd, qr{\. /var/vcap/jobs/juicefs-gateway/config/env\.sh}, 'dump sources the gateway env.sh, which holds the metadata password');
+	like($cmd, qr{if \[ -r /var/vcap/jobs/juicefs-gateway/config/env\.sh \]; then \. /var/vcap/jobs/juicefs-gateway/config/env\.sh; else},
+		'dump sources the gateway env.sh where the gateway runs');
+	like($cmd, qr{pid=\$\(cat /var/vcap/sys/run/juicefs-volume/juicefs-volume\.pid},
+		'without the gateway, dump finds the launcher through the volume job pidfile');
+	like($cmd, qr{pgrep -P "\$pid" -x juicefs}, 'and finds the JuiceFS client the launcher started');
+	like($cmd, qr{the juicefs-volume job is not running.*exit 3;}, 'and stops with a reason when that client is not running');
+	like($cmd, qr{case "\$kv" in META_PASSWORD=\*\|SSL_CERT_FILE=\*\|SSL_CERT_DIR=\*\) export "\$kv";; esac; done < /proc/\$client/environ;},
+		'and copies only the metadata password and the trust settings from that client');
+	unlike($cmd, qr/ACCESS_KEY|SECRET_KEY|SESSION_TOKEN|JFS_RSA_PASSPHRASE/, 'dump copies no object store key and no passphrase');
 	unlike($cmd, qr{juicefs-volume/config/env\.sh}, 'dump no longer reads the volume job env.sh, which the release does not render');
 	like($cmd, qr{/var/vcap/packages/juicefs/bin/juicefs --no-agent dump "\$1" /var/vcap/data/juicefs-volume/dump/dump-20261216T000000Z\.json\.gz},
 		'dump writes a stamped file on the data disk');
 	like($cmd, qr/HOME=\/var\/vcap\/data\/juicefs-volume\/dump\/home/, 'dump gives JuiceFS a home under the dump directory');
 	like($cmd, qr/' _ 'postgres:\/\/juicefs\@10\.99\.1\.17:5432\/juicefs\?sslmode=disable'$/, 'the URL is a quoted argument with no password');
-	unlike($cmd, qr/META_PASSWORD/, 'the command names no password variable');
+	unlike($cmd, qr/META_PASSWORD=(?!\*)/, 'the command assigns no password');
 
 	my ($result, $error, $out, $calls) = run_addon('dump', out => "JUICEFS_DUMP=/var/vcap/data/juicefs-volume/dump/dump-x.json.gz\n");
 	is($error, '', 'dump completes') or diag $error;

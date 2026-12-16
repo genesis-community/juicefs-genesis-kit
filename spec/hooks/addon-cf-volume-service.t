@@ -1,8 +1,9 @@
 #!/usr/bin/env perl
 # Proves that the acceptance addon runs the juicefs-acceptance-tests errand
-# only where the cf-volume-service feature is on, and that the smoke, mc,
-# and dump addons, which need the S3 gateway, refuse to run where the
-# feature has dropped it.
+# only where the cf-volume-service feature is on, that the smoke and mc
+# addons, which need the S3 gateway, refuse to run where the feature has
+# dropped it, and that the dump addon, which needs only the metadata, still
+# runs there.
 #
 # Each case hands the hook a stub environment whose BOSH object records the
 # calls.  Run it with `prove spec/hooks` or
@@ -57,7 +58,7 @@ package StubBosh {
 	sub execute {
 		my ($self, $opts, @args) = @_;
 		push @{$self->{calls}}, ['execute', @args];
-		return ('', 0, '');
+		return ($self->{out} // '', 0, '');
 	}
 }
 
@@ -81,7 +82,7 @@ package main;
 sub run_addon {
 	my ($which, %o) = @_;
 	@printed = ();
-	my $bosh = StubBosh->new(fail => $o{fail});
+	my $bosh = StubBosh->new(fail => $o{fail}, out => $o{out});
 	my $env  = StubEnv->new(
 		bosh     => $bosh,
 		features => $o{features} // [],
@@ -117,10 +118,22 @@ sub run_addon {
 
 # ---- addons that need the gateway ---------------------------------------
 
-for my $which (qw/smoke mc dump/) {
+for my $which (qw/smoke mc/) {
 	my ($result, $error, $out, $calls) = run_addon($which, features => ['cf-volume-service']);
 	like($error, qr/cf-volume-service.* feature drops the S3 gateway/, "$which refuses with cf-volume-service");
 	is(scalar(@$calls), 0, "$which makes no BOSH call with cf-volume-service");
+}
+
+# ---- dump, which needs only the metadata ---------------------------------
+
+{
+	my ($result, $error, $out, $calls) = run_addon('dump',
+		features => ['cf-volume-service'],
+		out      => "JUICEFS_DUMP=/var/vcap/data/juicefs-volume/dump/dump-x.json.gz\n");
+	is($error, '', 'dump still runs with cf-volume-service') or diag $error;
+	is(scalar(@$calls), 1, 'dump makes one BOSH call');
+	is_deeply([@{$calls->[0]}[1 .. 4]], ['ssh', 'juicefs/0', '--results', '--command'], 'dump runs on juicefs/0');
+	like($out, qr{b scp juicefs/0:/var/vcap/data/juicefs-volume/dump/dump-x\.json\.gz}, 'dump prints the copy command');
 }
 
 {
