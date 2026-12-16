@@ -20,12 +20,14 @@ use Genesis qw/bail/;
 #   mc     (m) - configure an mc alias for the S3 gateway
 #   dump   (d) - write a metadata dump on the node
 #   rotate-keys (r) - apply the object store keys of the manifest to the volume
+#   acceptance (a) - run the juicefs-acceptance-tests errand (cf-volume-service)
 my %SHORTCUTS = (
   s => 'smoke',
   t => 'status',
   m => 'mc',
   d => 'dump',
   r => 'rotate-keys',
+  a => 'acceptance',
 );
 
 # init - enforce a minimum Genesis version {{{
@@ -39,7 +41,7 @@ sub init {
 
 # valid_addons - return the list of supported addon command names {{{
 sub valid_addons {
-  return qw/smoke status mc dump rotate-keys/;
+  return qw/smoke status mc dump rotate-keys acceptance/;
 }
 # }}}
 
