@@ -36,6 +36,12 @@ sub perform {
   my ($self) = @_;
   return 1 if $self->completed;
 
+  bail(
+    "The #c{cf-volume-service} feature drops the S3 gateway, and this addon ".
+    "points mc at the gateway.  Use #G{genesis %s do acceptance} instead.",
+    $self->env->name
+  ) if $self->want_feature('cf-volume-service');
+
   my $env      = $self->env;
   my $env_name = $env->name;
 

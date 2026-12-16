@@ -7,7 +7,7 @@ use warnings;
 BEGIN {push @INC, $ENV{GENESIS_LIB} ? $ENV{GENESIS_LIB} : $ENV{HOME}.'/.genesis/lib'}
 
 use parent qw(Genesis::Hook::Addon);
-use Genesis qw/info/;
+use Genesis qw/info bail/;
 
 # init - Initialize the hook {{{
 sub init {
@@ -28,6 +28,12 @@ sub cmd_details {
 sub perform {
   my ($self) = @_;
   return 1 if $self->completed;
+
+  bail(
+    "The #c{cf-volume-service} feature drops the S3 gateway, and this addon ".
+    "runs its S3 checks through the gateway.  Use #G{genesis %s do acceptance} instead.",
+    $self->env->name
+  ) if $self->want_feature('cf-volume-service');
 
   info("");
   info("Running #C{smoke-tests} errand...");

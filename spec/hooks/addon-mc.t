@@ -57,6 +57,7 @@ package StubVault {
 package StubEnv {
 	sub new { my ($c, %o) = @_; bless {%o}, $c }
 	sub name { 'spec-lab' }
+	sub features { @{$_[0]{features} // []} }
 	sub secrets_base { '/secret/spec/lab/juicefs/' }
 	sub vault { $_[0]{vault} }
 	sub exodus_lookup {

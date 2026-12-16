@@ -1,6 +1,8 @@
 #!/usr/bin/env perl
 # Proves that the acceptance addon runs the juicefs-acceptance-tests errand
-# only where the cf-volume-service feature is on.
+# only where the cf-volume-service feature is on, and that the smoke, mc,
+# and dump addons, which need the S3 gateway, refuse to run where the
+# feature has dropped it.
 #
 # Each case hands the hook a stub environment whose BOSH object records the
 # calls.  Run it with `prove spec/hooks` or
@@ -18,9 +20,15 @@ BEGIN {push @INC, $ENV{GENESIS_LIB} ? $ENV{GENESIS_LIB} : $ENV{HOME}.'/.genesis/
 my $hooks = abs_path(dirname(__FILE__).'/../../hooks');
 require "$hooks/addon.pm";
 require "$hooks/addon-acceptance~a.pm";
+require "$hooks/addon-smoke~s.pm";
+require "$hooks/addon-mc~m.pm";
+require "$hooks/addon-dump~d.pm";
 
 my %class = (
 	acceptance => 'Genesis::Hook::Addon::JuiceFS::Acceptance',
+	smoke      => 'Genesis::Hook::Addon::JuiceFS::Smoke',
+	mc         => 'Genesis::Hook::Addon::JuiceFS::Mc',
+	dump       => 'Genesis::Hook::Addon::JuiceFS::Dump',
 );
 
 my @printed;
@@ -105,6 +113,20 @@ sub run_addon {
 	($result, $error, $out, $calls) = run_addon('acceptance', features => []);
 	like($error, qr/runs only with the .*cf-volume-service.* feature/, 'acceptance refuses without cf-volume-service');
 	is(scalar(@$calls), 0, 'acceptance makes no BOSH call without cf-volume-service');
+}
+
+# ---- addons that need the gateway ---------------------------------------
+
+for my $which (qw/smoke mc dump/) {
+	my ($result, $error, $out, $calls) = run_addon($which, features => ['cf-volume-service']);
+	like($error, qr/cf-volume-service.* feature drops the S3 gateway/, "$which refuses with cf-volume-service");
+	is(scalar(@$calls), 0, "$which makes no BOSH call with cf-volume-service");
+}
+
+{
+	my ($result, $error, $out, $calls) = run_addon('smoke', features => []);
+	is($error, '', 'smoke still runs without cf-volume-service') or diag $error;
+	is_deeply($calls, [['run_errand', 'smoke-tests']], 'smoke still runs the smoke-tests errand');
 }
 
 done_testing;

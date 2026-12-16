@@ -54,6 +54,7 @@ package StubBosh {
 package StubEnv {
 	sub new { my ($c, %o) = @_; bless {%o}, $c }
 	sub name { 'spec-lab' }
+	sub features { @{$_[0]{features} // []} }
 	sub deployment_name { 'spec-lab-juicefs' }
 	sub bosh { $_[0]{bosh} }
 	sub exodus_lookup {
