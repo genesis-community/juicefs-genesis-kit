@@ -1,4 +1,4 @@
-package Genesis::Hook::Features::JuiceFS v0.1.0;
+package Genesis::Hook::Features::JuiceFS v0.2.0;
 
 use v5.20;
 use warnings; # Genesis min perl version is 5.20
