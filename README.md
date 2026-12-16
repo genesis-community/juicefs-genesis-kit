@@ -8,9 +8,11 @@ By default we put the data in the RustFS deployment of the same environment and 
 
 - We serve an S3 gateway over the volume on port 9000, over https.
 
-- We can also serve WebDAV on port 9007 and mount the volume with FUSE on the node itself.
+- We can also serve WebDAV on port 9007, and the node always mounts the volume with FUSE through upstream's `juicefs-volume` job.
 
-- We keep metadata in the bundled PostgreSQL, or in an external metadata engine with the `external-meta` feature.
+- We can serve the volume to Cloud Foundry apps as a volume service with the `cf-volume-service` feature.
+
+- We keep metadata in the bundled PostgreSQL, or in an external PostgreSQL or MySQL server with the `external-meta` feature. We support no other metadata engine.
 
 - We use RustFS as the default object store, or any S3-compatible store with the `external-s3` feature.
 
@@ -18,9 +20,11 @@ By default we put the data in the RustFS deployment of the same environment and 
 
 - We manage processes with BPM.
 
-- We use Ubuntu Noble (24.04) stemcells by default, or Ubuntu Resolute (26.04) with the `resolute` feature.
+- We use Ubuntu Noble (24.04) stemcells by default, or Ubuntu Resolute (26.04) with the `resolute` feature. Moving a bundled-PostgreSQL environment to Resolute cannot be undone, so the manual tells us to take a metadata dump and a database backup first.
 
-- We run a single node, because the volume has one gateway and one bundled database.
+- We deploy the `juicefs-ocfp` release, which is the upstream Cloud Foundry JuiceFS release with our jobs on top.
+
+- We run a single node, because only one client of a volume may run its background jobs.
 
 - We license the kit under Apache 2.0.
 
@@ -34,13 +38,26 @@ We enable features in the environment file under `kit.features`.
 | `external-meta` | Use an existing metadata database, and drop the bundled PostgreSQL |
 | `external-s3` | Use an existing S3-compatible object store in place of RustFS |
 | `webdav` | Serve the volume over WebDAV |
-| `mount` | Mount the volume on the node |
+| `mount` | Choose the mount point of the volume on the node |
 | `encryption` | Encrypt file data before it leaves the node |
 | `route-registrar` | Register the S3 gateway route with Cloud Foundry |
 | `scale-small`, `scale-medium`, `scale-large` | VM footprints, of which we pick at most one |
-| `resolute` | Ubuntu Resolute (26.04) stemcell with bpm 1.4.41 |
+| `resolute` | Ubuntu Resolute (26.04) stemcell, bpm 1.4.41, and PostgreSQL 18 |
+| `cf-volume-service` | Serve the volume to Cloud Foundry apps, and drop the S3 gateway |
 
-The blueprint refuses combinations that cannot work and says why. We cannot combine two scale features, a scale feature with `ocfp`, `external-s3` with `params.rustfs_env`, or `external-meta` with any of the bundled PostgreSQL parameters.
+The blueprint refuses combinations that cannot work and says why. We cannot combine two scale features, a scale feature with `ocfp`, `external-s3` with `params.rustfs_env`, `external-meta` with any of the bundled PostgreSQL parameters, or `cf-volume-service` with `webdav` or `route-registrar`.
+
+## Addons
+
+We run addons with `genesis <env> do <addon>`. The kit provides `smoke`, `status`, `mc`, `dump`, `rotate-keys`, and `acceptance`. The `smoke` and `mc` addons need the S3 gateway, and `acceptance` needs the `cf-volume-service` feature.
+
+## Cloud Foundry volume service
+
+With the `cf-volume-service` feature, the node runs the broker, and the Diego cells mount the volume through the shared `juicefs_mount` link. The environment has to deploy to the same BOSH director as CF, because BOSH shares links only within one director. We deploy CF first, then this environment, then CF again with the `juicefs-volume-services` feature of the cf kit, and then we run the `acceptance` addon. The manual has the details. The environment runs no S3 gateway, WebDAV, or smoke-tests errand.
+
+## Upgrading from 0.1.0
+
+The upgrade to 0.2.0 worked in place in the lab, and it kept the data, the trash setting, and the volume configuration. The manual has the steps. We take a metadata dump before we upgrade, and we never add the `resolute` feature to a bundled-PostgreSQL environment without a dump and a database backup, because the newer postgres release migrates the data directory and the move cannot be undone.
 
 ## Deploying against RustFS
 
@@ -73,21 +90,21 @@ We can point at a different RustFS deployment with `params.rustfs_env`, and at a
 
 ## Deploying a development release
 
-The pin file at `manifests/releases/juicefs.yml` names the final 0.1.0 release and its sha1. A director downloads the tarball from that URL at deploy time. To deploy a locally built release, we upload it to the director and override the pin in the environment file.
+The pin file at `manifests/releases/juicefs-ocfp.yml` names `latest` until the final `juicefs-ocfp` release exists, so the director has to hold a release that we uploaded ourselves. To deploy one version of a locally built release, we upload it to the director and override the pin in the environment file.
 
 ```bash
-genesis lab-juicefs b upload-release path/to/juicefs-0+dev.1.tgz
+genesis lab-juicefs b upload-release path/to/juicefs-ocfp-0+dev.3.tgz
 ```
 
 ```yaml
 releases:
-  - name:    juicefs
-    version: 0+dev.1
+  - name:    juicefs-ocfp
+    version: 0+dev.3
     url:     ~
     sha1:    ~
 ```
 
-We have not yet confirmed that a live director accepts the null `url` and `sha1`, so the first deploy against a development release tells us.
+The lab upgrade ran on `latest` with release `0+dev.3` uploaded to the director, and we have not tried the null `url` and `sha1` override on a live director.
 
 ## Spec tests
 

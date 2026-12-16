@@ -1,23 +1,57 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+This release moves the kit from our own `juicefs` BOSH release to `juicefs-ocfp`, which is the upstream Cloud Foundry JuiceFS release with our jobs on top. The upgrade from 0.1.0 works in place, and the upgrade notes in `MANUAL.md` say what we saw when we ran it.
+
+### Warning
+
+Moving an environment with the bundled PostgreSQL to the `resolute` stemcell cannot be undone. The `resolute` feature changes the postgres release from 52 to 57.0.0, and the newer release migrates the data directory to PostgreSQL 18. Release 52 then refuses to start with the message `The downgrade of the database instance is not supported`. Before we add the feature to an environment that has data, we take a metadata dump with `genesis <env> do dump` and a backup of the database.
+
+### Changed
+
+- We renamed the release the kit deploys from `juicefs` to `juicefs-ocfp`. The pin lives in `manifests/releases/juicefs-ocfp.yml` and names `latest` until the final release exists.
+
+- We replaced our `juicefs-volume` and `juicefs-mount` jobs with upstream's `juicefs-volume` job. It formats the volume, mounts it through FUSE, and provides the `juicefs_mount` link that the gateway, WebDAV, and smoke-tests jobs consume. The mount is now always on, so the `mount` feature only chooses the mount point.
+
+- We replaced the `metadata:url` secret of an external metadata engine with the params `metadata_type`, `metadata_host`, `metadata_database`, and `metadata_user`, and the optional `metadata_port` and `metadata_options`. The password stays in Vault at `metadata:password`. The check hook explains how to turn an old `metadata:url` into these params, and it never prints the password.
+
+- We limited the metadata engines to PostgreSQL and MySQL, because the release supports nothing else. A volume on Redis, SQLite, or another engine cannot move to this kit version.
+
+- We set the volume's trash retention, compression, and block size explicitly in the manifest, because the release defaults differ from the 0.1.0 defaults and the launcher applies the trash retention on every start.
+
+- We pinned the bundled PostgreSQL to major version 16 on the Noble stemcell and to major version 18 on the `resolute` stemcell, so that an environment never changes its major version by accident. The pin matches what a fresh deploy of each postgres release gets.
+
+- We refuse a deploy that sets `params.mount_read_only` with the `mount` feature, because upstream's mount has no read-only option.
+
+- We moved the hook package versions to 0.2.0.
 
 ### Added
 
-- We added the initial JuiceFS kit. It deploys the JuiceFS release as one `juicefs` instance with the `juicefs-volume` and `juicefs-gateway` jobs, and a `smoke-tests` errand.
+- We added the param `backup_meta`, which sets the interval of the hourly metadata backups in seconds. The default is 3600, and 0 turns them off. The volume job owns the background jobs now, so it also owns these backups.
 
-- We default the object store to the RustFS deployment of the same environment. The manifest reads `s3_api_url`, `ca`, and `access_key` from the RustFS exodus data and the secret key from Vault, and `params.rustfs_env` and `params.rustfs_vault_prefix` redirect the lookup.
+- We added the params `gateway_metrics_address`, `webdav_metrics_address`, and `mount_metrics_address`. The defaults are `127.0.0.1:9567`, `127.0.0.1:9568`, and `127.0.0.1:9569`, so the three processes on one VM no longer collide.
 
-- We made the check and pre-deploy hooks refuse a deploy when RustFS has no exodus data, and say to deploy RustFS first or use `external-s3`.
+- We added the `rotate-keys` addon, which applies the object store keys of the deployed manifest to the file system. JuiceFS keeps the keys in the metadata, so a deploy of new keys changes nothing until the addon runs.
 
-- We added the features `ocfp`, `external-meta`, `external-s3`, `webdav`, `mount`, `encryption`, `route-registrar`, `scale-small`, `scale-medium`, `scale-large`, and `resolute`.
+- We added the `acceptance` addon, which runs the `juicefs-acceptance-tests` errand with the `cf-volume-service` feature.
 
-- We added a virtual `+bundled-meta` feature, which the features hook adds unless `external-meta` is on, and which adds the bundled PostgreSQL and its generated password.
+- We added the `cf-volume-service` feature, which serves the volume to Cloud Foundry apps as a volume service. It runs the `juicefs-broker` job and the `register-broker`, `deregister-broker`, and `juicefs-acceptance-tests` errands on the juicefs node, and it shares the `juicefs_mount` link with the Diego cells. It drops the S3 gateway and the smoke-tests errand, and the blueprint refuses it with `webdav` or `route-registrar`. The matching `juicefs-volume-services` feature of the cf kit adds the volume driver to the cells. The params are `cf_deployment_env`, `cf_deployment_type`, `cf_volume_uid`, `cf_volume_gid`, `broker_name`, `cf_ca_certificates`, and `cf_skip_ssl_validation`.
 
-- We made the blueprint refuse more than one scale feature, a scale feature with `ocfp`, `external-s3` with the RustFS parameters, `external-meta` with the bundled PostgreSQL parameters, a node count other than one, and node addresses under `ocfp`.
+- We made the post-deploy hook register the broker after each deploy of a `cf-volume-service` environment.
 
-- We added the addons `smoke`, `status`, `mc`, and `dump`. The `mc` addon passes the gateway password on standard input, and `dump` writes a metadata dump on the node.
+- We made the `smoke` and `mc` addons refuse an environment that runs no gateway, and they point at the `acceptance` addon instead.
 
-- We made the pre-deploy hook check that the API certificate names the node address, and on resolute it checks the merged stemcells and bpm.
+### Fixed
 
-- We added Go specs with result fixtures for the base deployment and each feature, and Perl hook tests under `spec/hooks`.
+- We made the `status` and `dump` addons run against the volume job's layout, and the `dump` addon no longer needs the S3 gateway. A metadata dump keeps the object store access key in clear text and masks the secret key.
+
+## 0.1.0
+
+We added the initial JuiceFS kit. It deploys our `juicefs` release as one instance with the volume and gateway jobs and a `smoke-tests` errand, with RustFS or an external S3 store for file data and a bundled PostgreSQL or an external engine for metadata.
+
+- The features were `ocfp`, `external-meta`, `external-s3`, `webdav`, `mount`, `encryption`, `route-registrar`, `scale-small`, `scale-medium`, `scale-large`, and `resolute`.
+
+- The addons were `smoke`, `status`, `mc`, and `dump`.
+
+- The check and pre-deploy hooks refused a deploy when RustFS had no exodus data, and the blueprint refused feature and param combinations that cannot work.
