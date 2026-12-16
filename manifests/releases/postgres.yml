@@ -2,8 +2,20 @@
 # The PostgreSQL release for the bundled metadata engine, on ubuntu-noble.
 # It is the same pin that the concourse kit uses.  The resolute feature
 # replaces it with manifests/releases/postgres-resolute.yml.
+#
+# Release 52 defaults to PostgreSQL 16, and the pin sets 16 explicitly, so
+# that a later change of the release default cannot move the data directory
+# to a new major version.  The resolute file pins 18 for release 57.0.0.
 releases:
 - name:    postgres
   version: "52"
   url:     "https://bosh.io/d/github.com/cloudfoundry/postgres-release?v=52"
   sha1:    "c00282991b51ca0b3a7399c1c96fb18eff907659"
+
+instance_groups:
+- name: postgres
+  jobs:
+  - name: postgres
+    properties:
+      databases:
+        version: 16

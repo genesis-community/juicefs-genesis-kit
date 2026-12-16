@@ -34,6 +34,7 @@ instance_groups:
         roles:
         - name: juicefs
           password: <!{meta.vault}/postgres:password!>
+        version: 16
     release: postgres
   name: postgres
   networks:
