@@ -1,0 +1,13 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - route-registrar
+  - cf-volume-service
+
+genesis:
+  env:      cf-volume-service-route-registrar
+  entomb:   false
+
+params: {}

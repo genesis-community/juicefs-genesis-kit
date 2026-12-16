@@ -93,6 +93,37 @@ var _ = Describe("JuiceFS Kit", func() {
 		Test(Environment{Name: "ocfp-all-features", CloudConfig: "aws-ocfp-all-features", CPI: "aws", Exodus: "ocfp-all-features"})
 	})
 
+	// The cf-volume-service feature serves the volume to Cloud Foundry through
+	// the broker and the shared juicefs_mount link, takes the CF API and its
+	// admin credentials from the CF exodus data, and drops the S3 gateway.
+	Describe("cf volume service", func() {
+		Test(Environment{Name: "cf-volume-service", CloudConfig: "aws", CPI: "aws", Exodus: "cf-volume-service"})
+		Test(Environment{Name: "cf-volume-service-params", CloudConfig: "aws", CPI: "aws", Exodus: "cf-volume-service-params"})
+		Test(Environment{Name: "ocfp-cf-volume-service", CloudConfig: "aws-ocfp-cf-volume-service", CPI: "aws", Exodus: "ocfp-cf-volume-service"})
+		Test(Environment{
+			Name: "cf-volume-service-no-cf", CloudConfig: "aws", CPI: "aws", Exodus: "cf-volume-service-no-cf",
+			OutputMatchers: OutputMatchers{
+				GenesisCheck:    refused("no CF exodus data under cf-volume-service-no-cf/cf, so deploy CF first"),
+				GenesisManifest: refused("cf-volume-service-no-cf/cf"),
+			},
+		})
+		Test(Environment{
+			Name: "cf-volume-service-cf-partial", CloudConfig: "aws", CPI: "aws", Exodus: "cf-volume-service-cf-partial",
+			OutputMatchers: OutputMatchers{
+				GenesisCheck:    refused("CF exodus data under cf-volume-service-cf-partial/cf is missing admin_username, admin_password, apps_domain"),
+				GenesisManifest: refused("cf-volume-service-cf-partial/cf"),
+			},
+		})
+		Test(Environment{
+			Name: "cf-volume-service-webdav", CloudConfig: "aws", CPI: "aws", Exodus: "cf-volume-service-webdav",
+			OutputMatchers: refusedEverywhere("so it cannot run with webdav"),
+		})
+		Test(Environment{
+			Name: "cf-volume-service-route-registrar", CloudConfig: "aws", CPI: "aws", Exodus: "cf-volume-service-route-registrar",
+			OutputMatchers: refusedEverywhere("so it cannot run with route-registrar"),
+		})
+	})
+
 	// The resolute feature moves every stemcell to ubuntu-resolute and pins
 	// the releases that compile there.
 	Describe("resolute", func() {

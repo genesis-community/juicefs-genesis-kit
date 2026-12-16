@@ -28,6 +28,7 @@ sub perform {
 	$ok = 0 unless $self->check_external_meta;
 	$ok = 0 unless $self->check_object_store;
 	$ok = 0 unless $self->check_route_registrar;
+	$ok = 0 unless $self->check_cf_volume_service;
 
 	# Stemcells are left to Genesis core, which checks every stemcell the
 	# manifest names on deploy and on `genesis check --stemcells`, and skips
@@ -245,6 +246,45 @@ sub check_route_registrar {
 
 	return $self->check_result('route-registrar', 'failed', join('; ', @errors)) if @errors;
 	return $self->check_result('route-registrar', 'passed');
+}
+# }}}
+
+# check_cf_volume_service - CF exodus data the cf-volume-service feature needs {{{
+# The manifest reads the CF API, the admin credentials, and the apps domain
+# from the exodus data of the CF environment that params.cf_deployment_env
+# and params.cf_deployment_type name (manifests/cf-volume-service.yml).
+sub check_cf_volume_service {
+	my ($self) = @_;
+	return 1 unless $self->want_feature('cf-volume-service');
+
+	$self->start_check('cf-volume-service');
+
+	my $cf_env  = scalar($self->env->lookup('params.cf_deployment_env', $self->env->name));
+	my $cf_type = scalar($self->env->lookup('params.cf_deployment_type', 'cf'));
+	my $cf_slug = "$cf_env/$cf_type";
+
+	my @errors;
+	my $cf_exodus = eval { scalar($self->env->exodus_lookup('.', undef, $cf_slug)) };
+	if ($@) {
+		push @errors, "could not read CF exodus data under $cf_slug: $@";
+	} elsif (ref($cf_exodus) ne 'HASH') {
+		push @errors, "no CF exodus data under $cf_slug, so deploy CF first";
+	} else {
+		my @missing = grep {
+			!defined($cf_exodus->{$_}) || ref($cf_exodus->{$_}) || $cf_exodus->{$_} eq ''
+		} qw/admin_username admin_password system_domain apps_domain/;
+		push @errors, sprintf("the CF exodus data under %s is missing %s", $cf_slug, join(', ', @missing))
+			if @missing;
+	}
+
+	for my $param (qw/cf_volume_uid cf_volume_gid/) {
+		my $id = scalar($self->env->lookup("params.$param", undef));
+		push @errors, "params.$param must be a number from 1 to 4294967294"
+			if defined($id) && (ref($id) || $id !~ /^[0-9]+$/ || $id < 1 || $id > 4294967294);
+	}
+
+	return $self->check_result('cf-volume-service', 'failed', join('; ', @errors)) if @errors;
+	return $self->check_result('cf-volume-service', 'passed');
 }
 # }}}
 

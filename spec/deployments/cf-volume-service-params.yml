@@ -1,0 +1,23 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - encryption
+  - mount
+  - cf-volume-service
+
+genesis:
+  env:      cf-volume-service-params
+  entomb:   false
+
+params:
+  cf_deployment_env:      other-cf
+  cf_deployment_type:     tas
+  cf_volume_uid:          3000
+  cf_volume_gid:          3001
+  broker_name:            juicefs-apps
+  cf_skip_ssl_validation: true
+  cf_ca_certificates:
+  - |
+    ca-certificate-of-the-cf-api

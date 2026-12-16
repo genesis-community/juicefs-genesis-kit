@@ -1,0 +1,12 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - cf-volume-service
+
+genesis:
+  env:      cf-volume-service-cf-partial
+  entomb:   false
+
+params: {}

@@ -1,0 +1,13 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - webdav
+  - cf-volume-service
+
+genesis:
+  env:      cf-volume-service-webdav
+  entomb:   false
+
+params: {}

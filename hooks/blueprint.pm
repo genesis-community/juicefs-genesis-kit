@@ -68,10 +68,11 @@ sub perform {
 		} elsif ($feature =~ /^scale-(small|medium|large)$/) {
 			$self->add_files("manifests/scale-${1}.yml");
 
-		} elsif ($feature =~ /^(external-s3|external-meta|resolute)$/ || $feature =~ /^\+/) {
-			# external-s3 and external-meta were handled above, resolute is
-			# handled after the loop so it overrides every other fragment, and
-			# the virtual feature +bundled-meta has no fragment of its own.
+		} elsif ($feature =~ /^(external-s3|external-meta|resolute|cf-volume-service)$/ || $feature =~ /^\+/) {
+			# external-s3 and external-meta were handled above, resolute and
+			# cf-volume-service are handled after the loop, and the virtual
+			# features +bundled-meta and +s3-gateway have no fragment of their
+			# own.
 
 		} elsif (-f "$ENV{GENESIS_ROOT}/${feature}.yml") {
 			$self->add_files("$ENV{GENESIS_ROOT}/${feature}.yml");
@@ -113,6 +114,11 @@ sub perform {
 		mkfile_or_fail($self->env->kit->path($file), 0644, $dynamic_network);
 		$self->add_files($file);
 	}
+
+	# cf-volume-service removes the smoke-tests errand, so it goes after the
+	# network fragment, which names the errand's address and would otherwise
+	# add the errand back.
+	$self->add_files('manifests/cf-volume-service.yml') if $self->want_feature('cf-volume-service');
 
 	$self->_process_resolute($bundled_meta);
 
@@ -175,6 +181,16 @@ sub _refuse_invalid_combinations {
 		"Remove it."
 	) if $self->want_feature('mount')
 		&& defined(scalar($self->env->lookup('params.mount_read_only', undef)));
+
+	if ($self->want_feature('cf-volume-service')) {
+		my @clash = grep {$self->want_feature($_)} qw/webdav route-registrar/;
+		bail(
+			"The #c{cf-volume-service} feature keeps the application volumes away " .
+			"from every client but the Diego cells, so it drops the S3 gateway, " .
+			"and so it cannot run with %s.  Serve S3 or WebDAV from a separate " .
+			"JuiceFS environment.", join(' or ', @clash)
+		) if @clash;
+	}
 
 	my $instances = scalar($self->env->lookup('params.instances', undef));
 	bail(

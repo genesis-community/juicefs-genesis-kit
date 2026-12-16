@@ -1,0 +1,131 @@
+---
+# cf-volume-service serves this volume to Cloud Foundry apps as a volume
+# service.  It runs the juicefs-broker on the juicefs node, which gives each
+# service instance its own directory in the volume, and it colocates the
+# register-broker, deregister-broker, and juicefs-acceptance-tests errands
+# with the broker.  The volume job shares its juicefs_mount link across
+# deployments, and the juicefs-volume-driver on the Diego cells consumes it,
+# so the cells mount the same volume with the same metadata, storage, and
+# encryption settings.  The environment holds application volumes only, so
+# the feature drops the S3 gateway and its smoke-tests errand, and the
+# blueprint refuses the webdav and route-registrar features.
+#
+# The errands log in to Cloud Foundry as its admin user.  The CF API, the
+# admin credentials, and the apps domain come from the CF environment's
+# exodus data, the way the other kits find CF.
+#
+# Params:
+#   cf_deployment_env       the CF environment (default: this environment)
+#   cf_deployment_type      the CF deployment type (default: cf)
+#   cf_volume_uid           the owner of every instance directory (default: 2000)
+#   cf_volume_gid           the group of every instance directory (default: 2000)
+#   broker_name             the broker's name in Cloud Foundry (default: juicefs)
+#   cf_ca_certificates      extra CA certificates that the errands trust for
+#                           the CF API, UAA, and app routes (default: none)
+#   cf_skip_ssl_validation  skip TLS verification of CF (default: false)
+#
+# The exodus data publishes the deployment name, the link name, the
+# uid:gid pair for the driver's all_squash, the release version, and the
+# broker name, and the cf kit's juicefs-volume-services feature reads them.
+#
+# Deploy order:
+#   1. CF, so that its exodus data exists.
+#   2. This environment.  The post-deploy hook runs register-broker, and
+#      Cloud Controller accepts the broker with a warning while volume
+#      services are still off.
+#   3. CF again, with its juicefs-volume-services feature.  It adds the
+#      driver to the cells, which restarts them, and turns on volume
+#      services.
+#   4. `genesis <env> do acceptance`, which binds a volume to a test app.
+#
+# Before removing this feature, run `genesis <env> b run-errand
+# deregister-broker`, so that Cloud Controller forgets the broker.
+meta:
+  cf_volume:
+    cf_env:    (( grab params.cf_deployment_env  || genesis.env ))
+    cf_type:   (( grab params.cf_deployment_type || "cf" ))
+    cf_exodus: (( concat $GENESIS_EXODUS_MOUNT meta.cf_volume.cf_env "/" meta.cf_volume.cf_type ))
+    # The driver squashes every app user to this pair, so it has to own the
+    # directories the broker creates.
+    uid: (( grab params.cf_volume_uid || 2000 ))
+    gid: (( grab params.cf_volume_gid || 2000 ))
+    broker_name: (( grab params.broker_name || "juicefs" ))
+    no_ca_certificates: []
+    apps_domain: (( vault meta.cf_volume.cf_exodus ":apps_domain" ))
+    cf:
+      username:      (( vault meta.cf_volume.cf_exodus ":admin_username" ))
+      password:      (( vault meta.cf_volume.cf_exodus ":admin_password" ))
+      system_domain: (( vault meta.cf_volume.cf_exodus ":system_domain" ))
+      additional_ca_certificates: (( grab params.cf_ca_certificates || meta.cf_volume.no_ca_certificates ))
+      skip_ssl_validation:        (( grab params.cf_skip_ssl_validation || false ))
+
+exodus:
+  cf_volume_service_deployment:      (( grab name ))
+  cf_volume_service_link:            juicefs_mount
+  cf_volume_service_all_squash:      (( concat meta.cf_volume.uid ":" meta.cf_volume.gid ))
+  cf_volume_service_release_version: (( grab releases.juicefs-ocfp.version ))
+  cf_volume_service_broker_name:     (( grab meta.cf_volume.broker_name ))
+
+instance_groups:
+- name: juicefs
+  jobs:
+  - name: juicefs-volume
+    provides:
+      juicefs_mount: {shared: true}
+
+  # The broker reaches the volume through the volume job's mount, so it
+  # consumes the juicefs_mount link of this deployment.  Cloud Controller
+  # calls it over plain HTTP at the node's address, on port 8080.
+  - name: juicefs-broker
+    release: juicefs-ocfp
+    properties:
+      juicefs:
+        broker:
+          password:      (( vault meta.vault "/broker:password" ))
+          directory_uid: (( grab meta.cf_volume.uid ))
+          directory_gid: (( grab meta.cf_volume.gid ))
+
+  # The errands have no processes, so they sit on the broker's node and run
+  # there, with no errand VM and no address of their own.
+  - name: register-broker
+    release: juicefs-ocfp
+    properties:
+      juicefs:
+        broker:
+          name: (( grab meta.cf_volume.broker_name ))
+        cf: (( grab meta.cf_volume.cf ))
+
+  - name: deregister-broker
+    release: juicefs-ocfp
+    properties:
+      juicefs:
+        broker:
+          name: (( grab meta.cf_volume.broker_name ))
+        cf: (( grab meta.cf_volume.cf ))
+
+  - name: juicefs-acceptance-tests
+    release: juicefs-ocfp
+    properties:
+      juicefs:
+        acceptance:
+          apps_domain: (( grab meta.cf_volume.apps_domain ))
+          broker_name: (( grab meta.cf_volume.broker_name ))
+        cf: (( grab meta.cf_volume.cf ))
+---
+# The S3 gateway's root user could read every application volume, so the
+# gateway and the errand that tests it go, and so do the exodus keys that
+# point at the gateway.  They go by go-patch, because spruce still evaluates
+# a value that (( prune )) hides, and the gateway's credentials do not exist
+# here.  The blueprint adds this file after the network fragment, which
+# names the errand's address, so nothing adds the errand back.
+- type: remove
+  path: /instance_groups/name=juicefs/jobs/name=juicefs-gateway
+
+- type: remove
+  path: /instance_groups/name=smoke-tests
+
+- type: remove
+  path: /exodus/s3_url
+
+- type: remove
+  path: /exodus/access_key

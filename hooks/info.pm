@@ -30,13 +30,26 @@ sub perform {
 
 	info("JuiceFS Info:");
 	info("  Volume:         %s", $exodus->{volume_name} || $unset);
-	info("  S3 gateway URL: %s", $exodus->{s3_url}     || $unset);
-	info("  WebDAV URL:     %s", $exodus->{webdav_url} || 'not enabled');
+	unless ($self->want_feature('cf-volume-service')) {
+		info("  S3 gateway URL: %s", $exodus->{s3_url}     || $unset);
+		info("  WebDAV URL:     %s", $exodus->{webdav_url} || 'not enabled');
+	}
 	info("  Mount point:    %s", $exodus->{mount_point} || '/var/vcap/data/juicefs-volume/mount');
 	info("  Metadata URL:   %s", $exodus->{meta_url}   || $unset);
 	info("  Encrypted:      %s", ($exodus->{encrypted} && $exodus->{encrypted} ne 'false') ? 'yes' : 'no');
-	info("  Access key:     (stored in vault at %sgateway:root_user)", $vault_path);
-	info("  Secret key:     (stored in vault at %sgateway:root_password)", $vault_path);
+	if ($self->want_feature('cf-volume-service')) {
+		# The cf kit's juicefs-volume-services feature reads these from the
+		# exodus data, and the cells squash every app user to the pair.
+		info("  CF broker:      %s", $exodus->{cf_volume_service_broker_name} || $unset);
+		info("  Shared link:    %s from deployment %s",
+			$exodus->{cf_volume_service_link} || $unset,
+			$exodus->{cf_volume_service_deployment} || $unset);
+		info("  App uid:gid:    %s", $exodus->{cf_volume_service_all_squash} || $unset);
+		info("  Broker secret:  (stored in vault at %sbroker:password)", $vault_path);
+	} else {
+		info("  Access key:     (stored in vault at %sgateway:root_user)", $vault_path);
+		info("  Secret key:     (stored in vault at %sgateway:root_password)", $vault_path);
+	}
 
 	return $self->done(1);
 }

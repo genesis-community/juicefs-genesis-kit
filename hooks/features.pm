@@ -19,11 +19,13 @@ sub init {
 }
 # }}}
 
-# perform - add the virtual feature that marks the bundled PostgreSQL {{{
+# perform - add the virtual features that mark the bundled parts {{{
 # The kit deploys PostgreSQL as the metadata engine unless the environment
 # takes one from Vault with external-meta.  +bundled-meta lets kit.yml
 # generate the PostgreSQL password only in the first case, and lets the
-# blueprint add the bundled fragments without repeating the test.
+# blueprint add the bundled fragments without repeating the test.  The S3
+# gateway runs unless cf-volume-service drops it, and +s3-gateway lets
+# kit.yml generate the gateway's root user only when it runs.
 sub perform {
 	my ($self) = @_;
 	return 1 if $self->completed;
@@ -37,9 +39,10 @@ sub perform {
 	}
 
 	$self->add_feature('+bundled-meta') unless $self->has_feature('external-meta');
+	$self->add_feature('+s3-gateway')   unless $self->has_feature('cf-volume-service');
 
 	$self->done([$self->build_features_list(
-		virtual_features => [ 'bundled-meta' ]
+		virtual_features => [ 'bundled-meta', 's3-gateway' ]
 	)]);
 
 	return 1;
