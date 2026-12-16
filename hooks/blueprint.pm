@@ -29,7 +29,7 @@ sub perform {
 
 	$self->add_files(
 		'manifests/juicefs.yml',
-		'manifests/releases/juicefs.yml',
+		'manifests/releases/juicefs-ocfp.yml',
 		'manifests/releases/bpm.yml',
 	);
 	$self->add_files($external_s3 ? 'manifests/external-s3.yml' : 'manifests/object-store-rustfs.yml');
@@ -97,6 +97,15 @@ sub perform {
 			"meta:\n  rustfs:\n    secrets_base: \"$base\"\n"
 		);
 		$self->add_files($file);
+	}
+
+	unless ($bundled_meta) {
+		my $fragment = $self->_external_meta_fragment;
+		if ($fragment) {
+			my $file = 'manifests/metadata.dynamic.yml';
+			mkfile_or_fail($self->env->kit->path($file), 0644, $fragment);
+			$self->add_files($file);
+		}
 	}
 
 	if ($dynamic_network) {
@@ -274,6 +283,49 @@ sub _address_fragment {
 	$fragment .= "  api_cert_ip: \"$ip\"\n  url_host: \"" . $host->($ip) . "\"\n" if defined($ip);
 	$fragment .= "  postgres_host: \"" . $host->($postgres_ip) . "\"\n" if defined($postgres_ip);
 	return $fragment;
+}
+# }}}
+
+# _external_meta_fragment - the port and address of an external metadata engine {{{
+# The release takes the engine as a structured hash, and the exodus data
+# publishes the same address as a URL with no password.  The URL form depends
+# on the engine, and an IPv6 host needs brackets in it, so the hook builds it
+# and manifests/external-meta.yml grabs it.  The release builds its own URL
+# from the hash, and it brackets an IPv6 host itself, so the hash keeps the
+# bare host.  The check hook reports a missing or malformed value, so this
+# builds nothing until the engine, the host, the user, and the database are
+# all present, and it refuses an engine that the release does not support.
+sub _external_meta_fragment {
+	my ($self) = @_;
+	my $param = sub { scalar($self->env->lookup("params.$_[0]", undef)) };
+
+	my $type = $param->('metadata_type');
+	return '' unless defined($type);
+	bail(
+		"The JuiceFS release supports PostgreSQL and MySQL metadata only, and " .
+		"#c{params.metadata_type} is #R{%s}.  Set it to #c{postgres} or #c{mysql}.",
+		ref($type) ? 'not a string' : $type
+	) if ref($type) || $type !~ /^(?:postgres|mysql)$/;
+
+	my ($host, $user, $database) = map {$param->($_)} qw/metadata_host metadata_user metadata_database/;
+	return '' if grep {!defined($_) || ref($_) || $_ eq ''} ($host, $user, $database);
+
+	my $port = $param->('metadata_port');
+	$port = $type eq 'mysql' ? 3306 : 5432 unless defined($port);
+	return '' if ref($port) || $port !~ /^[0-9]+$/;
+
+	my $options = $param->('metadata_options');
+	$options = '' unless defined($options) && !ref($options);
+
+	my $escape = sub {(my $v = $_[0]) =~ s/([^A-Za-z0-9._~-])/sprintf('%%%02X', ord($1))/ge; $v};
+	my $url_host = $host =~ /:/ && $host !~ /^\[/ ? "[$host]" : $host;
+	my $url = $type eq 'mysql'
+		? sprintf('mysql://%s:@(%s:%s)/%s', $user, $url_host, $port, $database)
+		: sprintf('postgres://%s@%s:%s/%s', $escape->($user), $url_host, $port, $escape->($database));
+	$url .= "?$options" if $options ne '';
+
+	(my $quoted = $url) =~ s/(["\\])/\\$1/g;
+	return "meta:\n  metadata_port: $port\n  metadata_url: \"$quoted\"\n";
 }
 # }}}
 

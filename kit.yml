@@ -90,13 +90,12 @@ provided:
         secret_key:
           prompt: "Secret key of the object store"
 
-  # The external-meta feature takes any JuiceFS metadata engine from these
-  # values, and drops the bundled PostgreSQL.
+  # The external-meta feature takes an existing PostgreSQL or MySQL server
+  # as the metadata engine, and drops the bundled PostgreSQL.  The server's
+  # type, host, port, database, user, and options are params, and only the
+  # password is a secret.
   external-meta:
     metadata:
       keys:
-        url:
-          prompt: "Metadata URL with no password, for example postgres://juicefs@db.example.com:5432/juicefs"
-          sensitive: false
         password:
           prompt: "Password of the metadata engine user"

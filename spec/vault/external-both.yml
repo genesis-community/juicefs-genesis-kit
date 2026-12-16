@@ -16,5 +16,4 @@ secret/external/both/juicefs/object-store:
     access_key: <!{meta.vault}/object-store:access_key!>
     secret_key: <!{meta.vault}/object-store:secret_key!>
 secret/external/both/juicefs/metadata:
-    url: <!{meta.vault}/metadata:url!>
     password: <!{meta.vault}/metadata:password!>

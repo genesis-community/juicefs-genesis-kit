@@ -49,32 +49,43 @@ instance_groups:
   - z3
   instances: 1
   jobs:
-  - name: juicefs-volume
+  - consumes:
+      juicefs_volume: nil
+    name: juicefs-volume
     properties:
       juicefs:
-        access_key: access-key-from-rustfs-exodus
-        block_size: 4096
-        bucket: https://s3-api-url-from-rustfs-exodus:9000/juicefs
-        ca: |
-          ca-certificate-from-rustfs-exodus
-        capacity: 0
-        compress: none
-        download_limit: 0
-        hash_prefix: false
-        inodes: 0
-        meta_password: <!{meta.vault}/postgres:password!>
-        meta_url: postgres://juicefs@10.99.1.17:5432/juicefs?sslmode=disable
-        secret_key: secret-key-from-rustfs-vault
-        storage: s3
-        trash_days: 1
-        upload_limit: 0
-        volume_name: juicefs
-    release: juicefs
+        metadata:
+          database: juicefs
+          host: 10.99.1.17
+          options: sslmode=disable
+          password: <!{meta.vault}/postgres:password!>
+          port: 5432
+          type: postgres
+          user: juicefs
+        storage:
+          access_key: access-key-from-rustfs-exodus
+          bucket: https://s3-api-url-from-rustfs-exodus:9000/juicefs
+          ca_cert: |
+            ca-certificate-from-rustfs-exodus
+          secret_key: secret-key-from-rustfs-vault
+          type: s3
+        volume:
+          block_size_kib: 4096
+          capacity_gib: 0
+          compression: none
+          download_limit_mbps: 0
+          hash_prefix: false
+          initialize: true
+          inodes: 0
+          name: juicefs
+          trash_days: 1
+          upload_limit_mbps: 0
+    release: juicefs-ocfp
   - name: juicefs-gateway
     properties:
       juicefs:
         gateway:
-          background_jobs: true
+          background_jobs: false
           cache_size: 1024
           multi_buckets: false
           port: 9000
@@ -85,7 +96,7 @@ instance_groups:
             ca: <!{meta.vault}/certs/ca:certificate!>
             certificate: <!{meta.vault}/certs/api:certificate!>
             key: <!{meta.vault}/certs/api:key!>
-    release: juicefs
+    release: juicefs-ocfp
   - name: bpm
     release: bpm
   name: juicefs
@@ -112,7 +123,7 @@ instance_groups:
             ca: <!{meta.vault}/certs/ca:certificate!>
             enabled: true
         timeout_secs: 30
-    release: juicefs
+    release: juicefs-ocfp
   lifecycle: errand
   name: smoke-tests
   networks:
@@ -121,10 +132,10 @@ instance_groups:
   vm_type: default
 name: dev-release-juicefs
 releases:
-- name: juicefs
+- name: juicefs-ocfp
   sha1: null
   url: null
-  version: 0+dev.1
+  version: 0+dev.2
 - name: bpm
   sha1: sha256:51f2eab4b59939db733beb8f7905e461a732cc29d85e54f151f576cd5bf0c414
   url: https://bosh.io/d/github.com/cloudfoundry/bpm-release?v=1.4.22

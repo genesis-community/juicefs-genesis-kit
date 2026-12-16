@@ -13,3 +13,7 @@ genesis:
 
 params:
   ocfp_subnet_prefix: ocfp
+  metadata_type:     postgres
+  metadata_host:     2001:db8::5
+  metadata_database: files
+  metadata_user:     files

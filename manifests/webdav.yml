@@ -11,7 +11,7 @@ instance_groups:
 - name: juicefs
   jobs:
   - name: juicefs-webdav
-    release: juicefs
+    release: juicefs-ocfp
     properties:
       juicefs:
         webdav:

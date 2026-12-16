@@ -9,4 +9,10 @@ genesis:
   env:      external-meta
   entomb:   false
 
-params: {}
+params:
+  metadata_type:     postgres
+  metadata_host:     db.example.com
+  metadata_database: juicefs
+  metadata_user:     juicefs
+  metadata_options:  sslmode=require
+

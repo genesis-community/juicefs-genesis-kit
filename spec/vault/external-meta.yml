@@ -12,5 +12,4 @@ secret/external/meta/juicefs/gateway:
     root_user: <!{meta.vault}/gateway:root_user!>
     root_password: <!{meta.vault}/gateway:root_password!>
 secret/external/meta/juicefs/metadata:
-    url: <!{meta.vault}/metadata:url!>
     password: <!{meta.vault}/metadata:password!>

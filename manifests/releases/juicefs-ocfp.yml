@@ -1,0 +1,21 @@
+---
+# The juicefs-ocfp BOSH release, which is the Cloud Foundry JuiceFS release
+# with our patches and jobs on top.  This file is the only place where the
+# kit names the release version, so a final release replaces the version
+# below, and adds its url and sha1, without touching any other file.
+#
+# Until the final release 0.2.0 exists, the pin names no download.  The
+# director must already hold a juicefs-ocfp release, which we upload with
+# `genesis <env> b upload-release <tarball>`, and `latest` picks the highest
+# version it holds.  An environment that wants one dev version overrides this
+# entry with its own version and nulls url and sha1, as the README shows.
+#
+# When the final release exists, write it here as
+#
+#   - name:    juicefs-ocfp
+#     version: 0.2.0
+#     url:     <release asset URL of juicefs-ocfp-0.2.0.tgz>
+#     sha1:    <checksum of that file>
+releases:
+- name:    juicefs-ocfp
+  version: latest

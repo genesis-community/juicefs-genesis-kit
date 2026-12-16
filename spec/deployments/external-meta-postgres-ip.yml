@@ -11,3 +11,7 @@ genesis:
 
 params:
   postgres_ip: 10.99.1.21
+  metadata_type:     postgres
+  metadata_host:     db.example.com
+  metadata_database: juicefs
+  metadata_user:     juicefs

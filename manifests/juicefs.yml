@@ -15,7 +15,9 @@ meta:
   webdav_port:  (( grab params.webdav_port  || 9007 ))
   # The object store settings that the object store fragment supplies:
   # bucket_url, access_key, secret_key, and ca.  The metadata fragment
-  # supplies meta.metadata.url and meta.metadata.password.
+  # supplies meta.metadata, the structured hash that the volume job takes
+  # as juicefs.metadata, and meta.metadata_url, the same address without
+  # its password, which the exodus data publishes.
 
 exodus:
   ips:         (( grab instance_groups.juicefs.networks[0].static_ips ))
@@ -23,7 +25,7 @@ exodus:
   domain:      (( grab meta.domain ))
   volume_name: (( grab meta.volume ))
   s3_url:      (( concat "https://" meta.url_host ":" meta.gateway_port ))
-  meta_url:      (( grab meta.metadata.url ))
+  meta_url:      (( grab meta.metadata_url ))
   meta_password: (( grab meta.metadata.password ))
   access_key:  (( vault meta.vault "/gateway:root_user" ))
   ca:          (( vault meta.vault "/certs/ca:certificate" ))
@@ -38,8 +40,9 @@ features:
 instance_groups:
 - name: juicefs
   # One instance.  Every JuiceFS client that holds the background jobs of a
-  # volume must be unique, so a second gateway needs a decision about which
-  # client keeps them.
+  # volume must be unique, and the volume job holds them on every instance
+  # that runs it, so a second node needs a decision about which client keeps
+  # them.
   instances: 1
   azs:       (( grab params.availability_zones || meta.default.azs ))
   vm_type:   (( grab params.juicefs_vm_type || "default" ))
@@ -48,31 +51,40 @@ instance_groups:
   - name:       (( grab params.juicefs_network || "juicefs" ))
     static_ips: (( static_ips 0 ))
   jobs:
-  # The first job to start on a new instance formats the volume.  It runs no
-  # process, and it provides the juicefs link that the other jobs read.
+  # Upstream's volume job formats the volume in its start, mounts it through
+  # FUSE, owns the background jobs of the volume, and provides the
+  # juicefs_mount link that the gateway, the WebDAV server, and the
+  # smoke-tests errand consume.  It must not consume its own link.
   - name: juicefs-volume
-    release: juicefs
+    release: juicefs-ocfp
+    consumes:
+      juicefs_volume: nil
     properties:
       juicefs:
-        volume_name:  (( grab meta.volume ))
-        meta_url:     (( grab meta.metadata.url ))
-        meta_password: (( grab meta.metadata.password ))
-        storage:      s3
-        bucket:       (( grab meta.object_store.bucket_url ))
-        access_key:   (( grab meta.object_store.access_key ))
-        secret_key:   (( grab meta.object_store.secret_key ))
-        ca:           (( grab meta.object_store.ca ))
-        block_size:   (( grab params.block_size   || 4096 ))
-        compress:     (( grab params.compress     || "none" ))
-        hash_prefix:  (( grab params.hash_prefix  || false ))
-        trash_days:   (( grab params.trash_days   || 1 ))
-        capacity:     (( grab params.capacity     || 0 ))
-        inodes:       (( grab params.inodes       || 0 ))
-        upload_limit:   (( grab params.upload_limit   || 0 ))
-        download_limit: (( grab params.download_limit || 0 ))
+        volume:
+          name:       (( grab meta.volume ))
+          initialize: true
+          # The release defaults differ from the 0.1.0 defaults, and the
+          # launcher applies the trash retention to an existing volume on
+          # every start, so both are set here.
+          trash_days:     (( grab params.trash_days     || 1 ))
+          compression:    (( grab params.compress       || "none" ))
+          block_size_kib: (( grab params.block_size     || 4096 ))
+          hash_prefix:    (( grab params.hash_prefix    || false ))
+          capacity_gib:   (( grab params.capacity       || 0 ))
+          inodes:         (( grab params.inodes         || 0 ))
+          upload_limit_mbps:   (( grab params.upload_limit   || 0 ))
+          download_limit_mbps: (( grab params.download_limit || 0 ))
+        metadata: (( grab meta.metadata ))
+        storage:
+          type:       s3
+          bucket:     (( grab meta.object_store.bucket_url ))
+          access_key: (( grab meta.object_store.access_key ))
+          secret_key: (( grab meta.object_store.secret_key ))
+          ca_cert:    (( grab meta.object_store.ca ))
 
   - name: juicefs-gateway
-    release: juicefs
+    release: juicefs-ocfp
     properties:
       juicefs:
         gateway:
@@ -82,10 +94,10 @@ instance_groups:
           multi_buckets: (( grab params.gateway_multi_buckets || false ))
           read_only:     (( grab params.gateway_read_only     || false ))
           cache_size:    (( grab params.cache_size            || 1024 ))
-          # The gateway holds the background jobs of the volume, which are
-          # the trash expiry, the garbage collection, and the metadata
+          # The volume job holds the background jobs of the volume, which
+          # are the trash expiry, the garbage collection, and the metadata
           # backup.  Keep exactly one client with them on.
-          background_jobs: true
+          background_jobs: false
           # The gateway serves https only.  The probe verifies the
           # certificate against the kit CA.
           tls:
@@ -109,7 +121,7 @@ instance_groups:
   - name: (( grab instance_groups.juicefs.networks[0].name ))
   jobs:
   - name: smoke-tests
-    release: juicefs
+    release: juicefs-ocfp
     properties:
       smoke_tests:
         timeout_secs: (( grab params.smoke_timeout_secs || 30 ))

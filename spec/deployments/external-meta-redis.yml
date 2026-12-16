@@ -1,0 +1,16 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - external-meta
+
+genesis:
+  env:      external-meta-redis
+  entomb:   false
+
+params:
+  metadata_type:     redis
+  metadata_host:     db.example.com
+  metadata_database: juicefs
+  metadata_user:     juicefs

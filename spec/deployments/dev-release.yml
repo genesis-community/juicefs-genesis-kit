@@ -15,7 +15,7 @@ params:
 # The override names the dev version and nulls the pin's url and checksum,
 # so the director uses the release it already holds.
 releases:
-- name:    juicefs
-  version: 0+dev.1
+- name:    juicefs-ocfp
+  version: 0+dev.2
   url:     ~
   sha1:    ~

@@ -1,7 +1,17 @@
 ---
-# An existing metadata engine, in place of the bundled PostgreSQL.  The URL
-# carries a user and no password, and the password is a separate secret.
+# An existing PostgreSQL or MySQL metadata engine, in place of the bundled
+# PostgreSQL.  The non-secret settings are params, and the password is the
+# only secret, which lives in Vault at the environment's metadata:password.
+# The blueprint writes meta.metadata_port, which defaults to the engine's
+# standard port, and meta.metadata_url, which is the address with the user
+# and no password that the exodus data publishes.  The check hook refuses
+# any other engine and reports a missing param.
 meta:
   metadata:
-    url:      (( vault meta.vault "/metadata:url" ))
+    type:     (( grab params.metadata_type ))
+    host:     (( grab params.metadata_host ))
+    port:     (( grab meta.metadata_port ))
+    database: (( grab params.metadata_database ))
+    user:     (( grab params.metadata_user ))
     password: (( vault meta.vault "/metadata:password" ))
+    options:  (( grab params.metadata_options || "" ))

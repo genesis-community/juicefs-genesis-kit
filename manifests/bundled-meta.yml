@@ -1,20 +1,31 @@
 ---
 # The bundled PostgreSQL metadata engine, which the blueprint loads unless
-# the external-meta feature replaces it.  The URL names the database host by
-# its static IP address, because the metadata connection must not depend on
-# BOSH DNS, and it names the user without a password, which JuiceFS reads
-# from the metadata password setting.  sslmode is disable because the link
-# stays on the deployment's network.
+# the external-meta feature replaces it.  The structured hash names the
+# database host by its static IP address, because the metadata connection
+# must not depend on BOSH DNS, and sslmode is disable because the link stays
+# on the deployment's network.  The host in the hash is the bare address,
+# because the launcher brackets an IPv6 address itself, and meta.postgres_host
+# is the same address as it sits in a URL, which the blueprint brackets for
+# IPv6.  meta.metadata_url is the address the exodus data publishes, with the
+# user and no password.
 meta:
-  postgres_host: (( grab instance_groups.postgres.networks[0].static_ips[0] ))
+  postgres_ip:   (( grab instance_groups.postgres.networks[0].static_ips[0] ))
+  postgres_host: (( grab meta.postgres_ip ))
   postgres_port: (( grab params.postgres_port || 5432 ))
   metadata:
-    url:      (( concat "postgres://juicefs@" meta.postgres_host ":" meta.postgres_port "/juicefs?sslmode=disable" ))
+    type:     postgres
+    host:     (( grab meta.postgres_ip ))
+    port:     (( grab meta.postgres_port ))
+    database: juicefs
+    user:     juicefs
     password: (( vault meta.vault "/postgres:password" ))
+    options:  sslmode=disable
+  metadata_url: (( concat "postgres://juicefs@" meta.postgres_host ":" meta.postgres_port "/juicefs?sslmode=disable" ))
 
 # The group goes first.  BOSH updates instance groups in manifest order, and
-# the volume pre-start on the juicefs node formats the volume in the metadata
-# database, so the database has to be running before that node starts.
+# the volume job on the juicefs node formats the volume in the metadata
+# database when it starts, so the database has to be running before that node
+# starts.
 instance_groups:
 - (( prepend ))
 - name: postgres

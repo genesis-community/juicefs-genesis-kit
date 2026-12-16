@@ -141,6 +141,10 @@ var _ = Describe("JuiceFS Kit", func() {
 			OutputMatchers: refusedEverywhere("drops the bundled PostgreSQL"),
 		})
 		Test(Environment{
+			Name: "external-meta-redis", CloudConfig: "aws", CPI: "aws", Exodus: "external-meta",
+			OutputMatchers: refusedEverywhere("supports PostgreSQL and MySQL metadata only"),
+		})
+		Test(Environment{
 			Name: "external-s3-rustfs-env", CloudConfig: "aws", CPI: "aws",
 			OutputMatchers: refusedEverywhere("takes the object store from Vault"),
 		})
