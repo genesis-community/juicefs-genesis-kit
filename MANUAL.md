@@ -147,6 +147,8 @@ With the `ocfp` feature, the network is `net-juicefs`, the VM type is `vm-juicef
 
 We take the OCFP names for the network, VM type, and disk type, and we take the node, smoke-test, and database addresses from the reserved addresses. The blueprint refuses `ip` and `postgres_ip` here.
 
+Those reservations are the foundation's `juicefs_ip`, `juicefs_ip_smoke`, and `juicefs_ip_postgres`, and the blueprint takes them from the first matching subnet. A second `ocfp` JuiceFS environment on the same foundation would claim the same three addresses, so today one `ocfp` JuiceFS environment fits per foundation. An environment that needs a second one leaves out `ocfp` and sets `ip`, `postgres_ip`, and its own cloud config names.
+
 ### external-meta
 
 We drop the bundled PostgreSQL and take the engine from the `metadata_*` params, with the password in Vault at `metadata:password`. The engine has to be PostgreSQL or MySQL. The blueprint refuses the bundled database parameters, and the check hook says what is wrong with each param. When an environment still has the `metadata:url` secret of kit 0.1.0, the check hook names the params that the URL stands for, without printing its password.
@@ -166,6 +168,10 @@ Upstream's `juicefs-volume` job always mounts the volume, so this feature only c
 ### encryption
 
 We generate an RSA key and a passphrase and give them to the volume. We keep both in Vault, and we lose the data if we lose them.
+
+The blueprint hook creates the key for a new environment, encrypted with the passphrase in the traditional PEM format that the JuiceFS client reads. Neither the key nor the passphrase appears on a command line or in the output. The hook never replaces an existing key, because the volume was formatted with it.
+
+An environment that formatted its volume under an earlier kit holds a key that no passphrase protects, and the check hook warns about it without failing. The warning tells us that the passphrase adds nothing, and that anyone who can read the key from Vault can decrypt the volume's data. A volume cannot change its key, so we keep Vault access to that path narrow.
 
 ### route-registrar
 
@@ -214,7 +220,7 @@ Before we remove the feature, we run `genesis <env> b run-errand deregister-brok
 | `broker` | `password` | Broker login for Cloud Controller, with `cf-volume-service` |
 | `webdav` | `user`, `password` | WebDAV login, with `webdav` |
 | `encryption` | `passphrase` | Volume encryption, with `encryption` |
-| `encryption/rsa` | the key pair | Volume encryption, with `encryption` |
+| `encryption/rsa` | `private`, `public` | Volume encryption, with `encryption`, protected by the passphrase for a new environment |
 | `certs/ca` | certificate and key | Kit CA, valid for ten years |
 | `certs/api` | certificate and key | API certificate, valid for two years |
 
@@ -242,7 +248,7 @@ We set up an `mc` alias for the gateway. The addon passes the password on standa
 
 We run the launcher's `admin dump` action on the node, with or without the S3 gateway and whether or not the volume is mounted. It writes a gzip-compressed metadata dump under `/var/vcap/data/juicefs-volume/dump/` and prints the `genesis <env> b scp` command that copies it out. The release must include the launcher's `admin dump` action.
 
-The dump masks the object store secret key and the session token, but it leaves the object store access key in clear text. It also holds every file name and the whole directory tree, so we treat the dump as private.
+The dump masks the object store secret key and the session token, and nothing else. It keeps the object store access key in clear text, and it keeps the volume's stored encryption key blob. It also holds every file name and the whole directory tree, so we treat the file as sensitive, and we copy it only to a place that we trust.
 
 ### rotate-keys (r)
 
@@ -256,7 +262,7 @@ We apply the object store keys of the deployed manifest to the file system. Juic
 
 4. Wait at least a minute, so that every running mount switches to the new keys, and then revoke the old keys.
 
-The new keys sit on the command line of one process on the node for a second or two, so the node has to be one that no one else shares. The addon always prints `session-token: updated`, even when the environment has no session token.
+The new keys sit on the command line of one process on the node for a second or two, so the node has to be one that no one else shares. The audit log of the VM records that command, so the secret key stays in `/var/log/audit/audit.log.1` until the log rotates away. Only root can read that file. The addon always prints `session-token: updated`, even when the environment has no session token.
 
 ### acceptance (a)
 

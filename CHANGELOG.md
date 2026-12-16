@@ -22,9 +22,15 @@ Moving an environment with the bundled PostgreSQL to the `resolute` stemcell can
 
 - We pinned the bundled PostgreSQL to major version 16 on the Noble stemcell and to major version 18 on the `resolute` stemcell, so that an environment never changes its major version by accident. The pin matches what a fresh deploy of each postgres release gets.
 
+- We made the blueprint hook create the encryption key for a new environment with the passphrase protecting it, in the traditional PEM format that the JuiceFS client reads, and we removed the unprotected key from `kit.yml`. The hook never replaces an existing key. The check hook now warns, and does not fail, when the key of an existing environment has no passphrase protection, because in that case the passphrase adds nothing, and anyone who can read the key from Vault can decrypt the volume.
+
 - We refuse a deploy that sets `params.mount_read_only` with the `mount` feature, because upstream's mount has no read-only option.
 
 - We moved the hook package versions to 0.2.0.
+
+### Known limits
+
+With the `ocfp` feature, the addresses come from the foundation's `juicefs_ip`, `juicefs_ip_smoke`, and `juicefs_ip_postgres` reservations, so one `ocfp` JuiceFS environment fits per foundation today.
 
 ### Added
 
@@ -32,7 +38,7 @@ Moving an environment with the bundled PostgreSQL to the `resolute` stemcell can
 
 - We added the params `gateway_metrics_address`, `webdav_metrics_address`, and `mount_metrics_address`. The defaults are `127.0.0.1:9567`, `127.0.0.1:9568`, and `127.0.0.1:9569`, so the three processes on one VM no longer collide.
 
-- We added the `rotate-keys` addon, which applies the object store keys of the deployed manifest to the file system. JuiceFS keeps the keys in the metadata, so a deploy of new keys changes nothing until the addon runs.
+- We added the `rotate-keys` addon, which applies the object store keys of the deployed manifest to the file system. JuiceFS keeps the keys in the metadata, so a deploy of new keys changes nothing until the addon runs. The keys sit on a command line while that one command runs, and the audit log of the VM records the command.
 
 - We added the `acceptance` addon, which runs the `juicefs-acceptance-tests` errand with the `cf-volume-service` feature.
 
@@ -44,7 +50,9 @@ Moving an environment with the bundled PostgreSQL to the `resolute` stemcell can
 
 ### Fixed
 
-- We made the `status` and `dump` addons run against the volume job's layout, and the `dump` addon no longer needs the S3 gateway. A metadata dump keeps the object store access key in clear text and masks the secret key.
+- We stopped `params.postgres_ip` from adding a second network entry to the postgres group when the `ocfp` feature is off. BOSH refused that manifest, and the volume's metadata host kept the wrong address.
+
+- We made the `status` and `dump` addons run against the volume job's layout, and the `dump` addon no longer needs the S3 gateway. A metadata dump masks the object store secret key and the session token, and nothing else. It keeps the access key in clear text and the volume's stored encryption key blob, so we treat the file as sensitive.
 
 ## 0.1.0
 
