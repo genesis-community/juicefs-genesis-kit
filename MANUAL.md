@@ -176,7 +176,7 @@ We set up an `mc` alias for the gateway. The addon passes the password on standa
 
 ### dump (d)
 
-We write a metadata dump on the node under `/var/vcap/data/juicefs-volume/dump/` and print the `genesis <env> b scp` command that copies it out.
+We run the launcher's `admin dump` action on the node, with or without the S3 gateway and whether or not the volume is mounted. It writes a gzip-compressed metadata dump under `/var/vcap/data/juicefs-volume/dump/`, with the secret keys masked, and prints the `genesis <env> b scp` command that copies it out. The release must include the launcher's `admin dump` action.
 
 ## Operational Tasks
 
