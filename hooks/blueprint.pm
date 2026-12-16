@@ -266,11 +266,12 @@ sub _refuse_invalid_combinations {
 
 	bail(
 		"The #c{external-meta} feature drops the bundled PostgreSQL, so it ignores " .
-		"#c{params.postgres_ip}, #c{params.postgres_vm_type}, and " .
-		"#c{params.postgres_disk_type}.  Remove them, or remove #c{external-meta}."
+		"#c{params.postgres_ip}, #c{params.postgres_vm_type}, " .
+		"#c{params.postgres_disk_type}, #c{params.postgres_version}, and " .
+		"#c{params.postgres_allow_major_upgrade}.  Remove them, or remove #c{external-meta}."
 	) if $self->want_feature('external-meta') && grep {
 		defined(scalar($self->env->lookup("params.$_", undef)))
-	} qw/postgres_ip postgres_vm_type postgres_disk_type/;
+	} qw/postgres_ip postgres_vm_type postgres_disk_type postgres_version postgres_allow_major_upgrade/;
 
 	bail(
 		"The #c{mount} feature mounts the volume with the release's juicefs-volume job, " .

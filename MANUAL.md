@@ -102,6 +102,12 @@ These apply unless `external-meta` is on.
 | `postgres_vm_type` | the juicefs VM type | VM type |
 | `postgres_disk_type` | the juicefs disk type | Disk type |
 | `postgres_port` | `5432` | Listen port |
+| `postgres_version` | `16` on Noble, `18` on `resolute` | Major version of PostgreSQL, which replaces the kit's pin |
+| `postgres_allow_major_upgrade` | `false` | Acknowledges a one-way move to a newer major version, for one deploy |
+
+The kit records the major version of every deploy in its exodus data as `postgres_version`. The pre-deploy hook compares the version that the manifest asks for with the recorded one, and it stops the deploy when they differ. The message names both versions and offers two ways forward. We pin the current version with `postgres_version`, or we take the upgrade on purpose with `postgres_allow_major_upgrade: true`, after a metadata dump and a database backup. The deploy then records the new version, and we remove the acknowledgement, so that the next surprise stops again. A move to an older version is stopped whatever the acknowledgement says, because PostgreSQL cannot downgrade a data directory, and the fix is to pin the version of the data. An environment with no earlier deploy, and an environment on `external-meta`, pass without any of this. The blueprint refuses both params with `external-meta`.
+
+An environment that last deployed before the kit recorded the version has no `postgres_version` in its exodus data, so the hook reads the features that deploy recorded. Without `resolute`, the data is on 16, and the hook stops a move to 18 as it would any other. With `resolute`, the data is on 16 or 18, because the kit pinned 18 but an environment could pin 16 itself, and the hook cannot tell which. It lets a request for 16 through, because an older version cannot change newer data silently. It stops a request for 18 until we set `postgres_version: 16`, if the data is on 16, or set the acknowledgement, if the data is on 18 already or the move is intended. After that deploy the exodus data holds the version.
 
 ### Route registrar
 
@@ -187,7 +193,7 @@ We move the deployment to the Ubuntu Resolute stemcell, bpm 1.4.41, and, for the
 
 Adding this feature to an environment that has the bundled PostgreSQL cannot be undone. The newer postgres release migrates the data directory from PostgreSQL 16 to 18, and release 52 then refuses to start with the message `The downgrade of the database instance is not supported`. Before we add the feature, we take a metadata dump with `genesis <env> do dump` and a backup of the database. We also change the stemcell in a deploy of its own, apart from any other change, so that a failure points at one cause.
 
-The kit pins the PostgreSQL major version on both stemcells, so that an environment never changes major version by accident. A rollback that deploys release 57.0.0 without the pin moves the data to 18 and then fails the pin of 16.
+The kit pins the PostgreSQL major version on both stemcells, so that an environment never changes major version by accident, and the pre-deploy hook stops a deploy that would change the version that the last deploy recorded. An environment on PostgreSQL 16 that adds `resolute` therefore stops with a message, and it either sets `postgres_version: 16` to stay on 16 with the newer release, or sets `postgres_allow_major_upgrade: true` to take the move to 18. The bundled PostgreSQL section has the details. A rollback that deploys release 57.0.0 without the pin moves the data to 18 and then fails the pin of 16.
 
 ### cf-volume-service
 
@@ -312,7 +318,7 @@ We keep the dump from step 1 as the way back. A rollback to kit 0.1.0 failed in 
 
 ### Moving to the resolute stemcell
 
-Adding `resolute` to an environment with the bundled PostgreSQL cannot be undone, as the `resolute` feature section says. We take a metadata dump and a database backup first, and we do this change in a deploy of its own.
+Adding `resolute` to an environment with the bundled PostgreSQL cannot be undone when it moves the data from PostgreSQL 16 to 18, as the `resolute` feature section says. The pre-deploy hook stops that deploy until we choose. To stay on 16, we set `postgres_version: 16`, and the move to Resolute leaves the data alone. To take the move to 18, we take a metadata dump and a database backup first, and we set `postgres_allow_major_upgrade: true` for that deploy. We do this change in a deploy of its own.
 
 ## Troubleshooting
 

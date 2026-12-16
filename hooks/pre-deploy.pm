@@ -42,6 +42,7 @@ sub perform {
   } else {
     $self->_check_noble_bpm($manifest);
   }
+  $self->_check_postgres_major($manifest);
   $self->_check_object_store;
   $self->_check_api_cert($manifest);
 
@@ -155,6 +156,110 @@ sub _check_noble_bpm {
     );
   }
   return 1;
+}
+# }}}
+
+# _check_postgres_major - the bundled PostgreSQL keeps its major version {{{
+# A new major version migrates the data directory in place, and the older
+# release then refuses to start on it, so the move cannot be undone.  The kit
+# records the major version of each deploy in its exodus data as
+# postgres_version, and this check refuses a deploy whose manifest asks for
+# another one.  The operator either pins the current version with
+# params.postgres_version, or acknowledges the one-way upgrade with
+# params.postgres_allow_major_upgrade.  A move to an older version is refused
+# whatever the acknowledgement says, because PostgreSQL cannot downgrade.
+#
+# An environment with no exodus data has no previous deploy, and the
+# external-meta feature has no bundled database, so both pass.  An exodus from
+# a deploy before the kit recorded the version has no postgres_version, so we
+# read the features it recorded.  Without resolute the data is on 16, which
+# every earlier kit pinned or defaulted to.  With resolute it is on 16 or 18,
+# because the kit pinned 18 but an environment could pin 16 itself.  A target
+# of 16 cannot change that data silently, since the postgres job refuses to
+# start on newer data, so only a target of 18 needs the acknowledgement.  The
+# deploy then records the version, and later deploys need nothing.
+sub _check_postgres_major {
+  my ($self, $manifest) = @_;
+  return 1 if $self->want_feature('external-meta');
+  $manifest //= $self->_manifest;
+
+  my @groups = grep {ref($_) eq 'HASH' && ($_->{name} // '') eq 'postgres'}
+    @{ref($manifest->{instance_groups}) eq 'ARRAY' ? $manifest->{instance_groups} : []};
+  my @jobs = grep {ref($_) eq 'HASH' && ($_->{name} // '') eq 'postgres'}
+    map {@{ref($_->{jobs}) eq 'ARRAY' ? $_->{jobs} : []}} @groups;
+  return 1 unless @jobs;
+  my $target = ref($jobs[0]{properties}) eq 'HASH' && ref($jobs[0]{properties}{databases}) eq 'HASH'
+    ? $jobs[0]{properties}{databases}{version} : undef;
+  return 1 unless defined($target);
+  bail(
+    "The bundled PostgreSQL asks for major version #R{%s}, which is not a " .
+    "whole number.  Set #c{params.postgres_version} to a number such as 16.",
+    ref($target) ? 'a structure' : $target
+  ) if ref($target) || $target !~ /^[0-9]+$/;
+
+  my $exodus = eval {scalar($self->env->exodus_lookup('.', undef))};
+  return 1 unless ref($exodus) eq 'HASH';
+
+  my $previous = $exodus->{postgres_version};
+  my $legacy = !(defined($previous) && !ref($previous) && $previous =~ /^[0-9]+$/);
+  my $ambiguous = 0;
+  if ($legacy) {
+    my %features = map {$_ => 1} grep {$_ ne ''} split(/[\s,]+/, ref($exodus->{features}) ? '' : ($exodus->{features} // ''));
+    return 1 if $features{'external-meta'};
+    $previous = 16;
+    $ambiguous = $features{resolute} ? 1 : 0;
+  }
+  my $name = $self->env->name;
+
+  if ($ambiguous) {
+    return 1 if $target <= 16 || $self->_postgres_upgrade_acknowledged;
+    bail(
+      "The last deploy of #C{%s} did not record the PostgreSQL major version, " .
+      "and it used the #c{resolute} feature, so the bundled data is on 16 or " .
+      "18.  This deploy asks for #R{%s}, and if the data is on 16, the deploy " .
+      "would migrate it to %s, which cannot be undone.  If the data is on 16, " .
+      "pin it with #c{params.postgres_version: 16}.  If the data is already " .
+      "on %s, or the upgrade is intended after a metadata dump and a database " .
+      "backup, set #c{params.postgres_allow_major_upgrade: true} for this " .
+      "deploy.  The deploy then records the version, and the setting can go.",
+      $name, $target, $target, $target
+    );
+  }
+
+  return 1 if $target == $previous;
+
+  if ($target < $previous) {
+    bail(
+      "The bundled PostgreSQL of #C{%s} is on major version #G{%s}, and this " .
+      "deploy asks for #R{%s}.  PostgreSQL cannot downgrade a data directory, " .
+      "so the postgres job would refuse to start.  Set " .
+      "#c{params.postgres_version: %s}, or remove the override that asks for %s.",
+      $name, $previous, $target, $previous, $target
+    );
+  }
+
+  return 1 if $self->_postgres_upgrade_acknowledged;
+  bail(
+    "The bundled PostgreSQL of #C{%s} is on major version #G{%s}%s, and this " .
+    "deploy asks for #R{%s}.  The move migrates the data directory in place " .
+    "and cannot be undone, because the older release then refuses to start.  " .
+    "To stay on %s, set #c{params.postgres_version: %s}.  To take the " .
+    "one-way upgrade, take a metadata dump and a database backup, and set " .
+    "#c{params.postgres_allow_major_upgrade: true} for this deploy.  The " .
+    "deploy then records the new version, and the setting can go.",
+    $name, $previous,
+    $legacy ? ", because the last deploy did not record the version and used no #c{resolute} feature" : '',
+    $target, $previous, $previous
+  );
+}
+# }}}
+
+# _postgres_upgrade_acknowledged - params.postgres_allow_major_upgrade is true {{{
+sub _postgres_upgrade_acknowledged {
+  my ($self) = @_;
+  my $value = scalar($self->env->lookup('params.postgres_allow_major_upgrade', undef));
+  return 0 unless defined($value) && !ref($value);
+  return $value =~ /^(?:1|true|yes)$/i ? 1 : 0;
 }
 # }}}
 

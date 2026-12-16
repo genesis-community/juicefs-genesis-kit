@@ -6,9 +6,11 @@ This release moves the kit from our own `juicefs` BOSH release to `juicefs-ocfp`
 
 ### Warning
 
-Moving an environment with the bundled PostgreSQL to the `resolute` stemcell cannot be undone. The `resolute` feature changes the postgres release from 52 to 57.0.0, and the newer release migrates the data directory to PostgreSQL 18. Release 52 then refuses to start with the message `The downgrade of the database instance is not supported`. Before we add the feature to an environment that has data, we take a metadata dump with `genesis <env> do dump` and a backup of the database.
+Moving an environment with the bundled PostgreSQL to the `resolute` stemcell cannot be undone. The `resolute` feature changes the postgres release from 52 to 57.0.0, and the newer release migrates the data directory to PostgreSQL 18. Release 52 then refuses to start with the message `The downgrade of the database instance is not supported`. Before we add the feature to an environment that has data, we take a metadata dump with `genesis <env> do dump` and a backup of the database. The pre-deploy hook now stops that deploy, and any other deploy that would change the PostgreSQL major version, until we pin the current version with `params.postgres_version` or acknowledge the upgrade with `params.postgres_allow_major_upgrade`.
 
 ### Changed
+
+- We made the kit record the major version of the bundled PostgreSQL in its exodus data as `postgres_version`, and we made the pre-deploy hook stop a deploy whose manifest asks for another major version. The message names both versions and the two params that move us forward. `params.postgres_version` replaces the kit's pin, and `params.postgres_allow_major_upgrade: true` acknowledges a one-way upgrade for one deploy. A move to an older version is always stopped, because PostgreSQL cannot downgrade. An environment that last deployed before the kit recorded the version is read from its recorded features. One without `resolute` is on 16, and one with `resolute` is on 16 or 18, so it needs the acknowledgement, or the pin of 16, before it can ask for 18. The deploy that follows records the version.
 
 - We renamed the release the kit deploys from `juicefs` to `juicefs-ocfp`. The pin lives in `manifests/releases/juicefs-ocfp.yml` and names `latest` until the final release exists.
 

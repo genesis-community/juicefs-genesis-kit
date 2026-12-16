@@ -6,6 +6,9 @@
 # Release 52 defaults to PostgreSQL 16, and the pin sets 16 explicitly, so
 # that a later change of the release default cannot move the data directory
 # to a new major version.  The resolute file pins 18 for release 57.0.0.
+# params.postgres_version replaces either pin, which is how an environment
+# stays on its current major version when it moves to resolute.  The
+# pre-deploy hook compares the result with the version in the exodus data.
 releases:
 - name:    postgres
   version: "52"
@@ -18,4 +21,4 @@ instance_groups:
   - name: postgres
     properties:
       databases:
-        version: 16
+        version: (( grab params.postgres_version || 16 ))

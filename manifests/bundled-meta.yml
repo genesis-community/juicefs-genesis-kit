@@ -7,7 +7,9 @@
 # because the launcher brackets an IPv6 address itself, and meta.postgres_host
 # is the same address as it sits in a URL, which the blueprint brackets for
 # IPv6.  meta.metadata_url is the address the exodus data publishes, with the
-# user and no password.
+# user and no password.  The exodus data also publishes the major version of
+# PostgreSQL, so that the pre-deploy hook can stop a deploy that would move
+# the data directory to another major version.
 meta:
   postgres_ip:   (( grab instance_groups.postgres.networks[0].static_ips[0] ))
   postgres_host: (( grab meta.postgres_ip ))
@@ -20,7 +22,13 @@ meta:
     user:     juicefs
     password: (( vault meta.vault "/postgres:password" ))
     options:  sslmode=disable
+  # The major version that the postgres job runs, which the pins in
+  # manifests/releases/postgres*.yml or params.postgres_version set.
+  postgres_version: (( grab instance_groups.postgres.jobs.postgres.properties.databases.version ))
   metadata_url: (( concat "postgres://juicefs@" meta.postgres_host ":" meta.postgres_port "/juicefs?sslmode=disable" ))
+
+exodus:
+  postgres_version: (( grab meta.postgres_version ))
 
 # The group goes first.  BOSH updates instance groups in manifest order, and
 # the volume job on the juicefs node formats the volume in the metadata

@@ -271,4 +271,109 @@ SKIP: {
 	ok($ok, 'no known node address means nothing to check') or diag($error);
 }
 
+# ---- PostgreSQL major version ------------------------------------------------
+
+{
+	# The target version comes from the merged manifest, and the version of the
+	# last deploy comes from the exodus data of this environment.
+	my $manifest = sub {
+		my ($version) = @_;
+		return {instance_groups => [
+			{name => 'juicefs', jobs => [{name => 'juicefs-volume'}]},
+			{name => 'postgres', jobs => [{name => 'postgres',
+				properties => {databases => {defined($version) ? (version => $version) : ()}}}]},
+		]};
+	};
+	my $try = sub {
+		my (%o) = @_;
+		my $hook = hook_with(
+			exodus => defined($o{exodus}) ? {'' => $o{exodus}} : {},
+			params => $o{params} // {},
+		);
+		$hook->{features} = $o{features} // [];
+		my $ok = eval { $hook->_check_postgres_major($o{manifest} // $manifest->($o{target})); 1 };
+		return ($ok, flat($@));
+	};
+
+	my ($ok, $error) = $try->(target => 16);
+	ok($ok, 'an environment with no previous deploy passes') or diag($error);
+
+	($ok, $error) = $try->(target => 18, exodus => {postgres_version => 16}, features => ['external-meta'],
+		manifest => {instance_groups => [{name => 'juicefs', jobs => []}]});
+	ok($ok, 'an external database has no bundled version to guard') or diag($error);
+
+	($ok, $error) = $try->(target => 18, exodus => {postgres_version => 16, features => 'resolute'}, features => ['external-meta']);
+	ok($ok, 'the external-meta feature skips the guard') or diag($error);
+
+	($ok, $error) = $try->(target => 16, exodus => {postgres_version => 16});
+	ok($ok, 'the same major version passes') or diag($error);
+
+	($ok, $error) = $try->(target => 18, exodus => {postgres_version => 18});
+	ok($ok, 'the same major version passes on 18') or diag($error);
+
+	($ok, $error) = $try->(target => 18, exodus => {postgres_version => 16});
+	ok(!$ok, 'a move from 16 to 18 is refused');
+	like($error, qr/\b16\b.*\b18\b/, 'the refusal names both versions');
+	like($error, qr/params\.postgres_version/, 'the refusal names the pin param');
+	like($error, qr/params\.postgres_allow_major_upgrade/, 'the refusal names the acknowledgement param');
+
+	($ok, $error) = $try->(target => 18, exodus => {postgres_version => 16},
+		params => {'params.postgres_allow_major_upgrade' => 1});
+	ok($ok, 'the acknowledgement lets the upgrade through') or diag($error);
+
+	($ok, $error) = $try->(target => 18, exodus => {postgres_version => 16},
+		params => {'params.postgres_allow_major_upgrade' => 'false'});
+	ok(!$ok, 'an acknowledgement of false does not count');
+
+	($ok, $error) = $try->(target => 18, exodus => {postgres_version => 16},
+		params => {'params.postgres_allow_major_upgrade' => 'yes please'});
+	ok(!$ok, 'an acknowledgement that is not a boolean does not count');
+
+	($ok, $error) = $try->(target => 16, exodus => {postgres_version => 18},
+		params => {'params.postgres_allow_major_upgrade' => 1});
+	ok(!$ok, 'a move from 18 to 16 is refused even with the acknowledgement');
+	like($error, qr/\b18\b.*\b16\b/, 'the downgrade refusal names both versions');
+	like($error, qr/downgrade/, 'the downgrade refusal says that PostgreSQL cannot downgrade');
+
+	($ok, $error) = $try->(target => 'seventeen', exodus => {postgres_version => 16});
+	ok(!$ok, 'a version that is not a number is refused');
+	like($error, qr/seventeen/, 'the refusal names the bad value');
+
+	# An exodus from before the kit recorded the version.
+	($ok, $error) = $try->(target => 16, exodus => {features => 'webdav,mount'});
+	ok($ok, 'a noble environment from before the record stays on 16') or diag($error);
+
+	($ok, $error) = $try->(target => 18, exodus => {features => 'webdav,mount'});
+	ok(!$ok, 'a noble environment from before the record is refused a move to 18');
+	like($error, qr/did not record/, 'the refusal says that the last deploy recorded no version');
+	like($error, qr/\b16\b.*\b18\b/, 'the refusal names both versions');
+
+	($ok, $error) = $try->(target => 18, exodus => {features => 'webdav,mount'},
+		params => {'params.postgres_allow_major_upgrade' => 'true'});
+	ok($ok, 'the acknowledgement lets a legacy upgrade through') or diag($error);
+
+	($ok, $error) = $try->(target => 16, exodus => {});
+	ok($ok, 'an exodus with no features is read as noble, and 16 passes') or diag($error);
+
+	($ok, $error) = $try->(target => 18, exodus => {});
+	ok(!$ok, 'an exodus with no features is refused a move to 18');
+
+	($ok, $error) = $try->(target => 16, exodus => {features => 'resolute'});
+	ok($ok, 'a legacy resolute environment that asks for 16 passes, because 16 on 18 data fails loudly') or diag($error);
+
+	($ok, $error) = $try->(target => 18, exodus => {features => 'webdav,resolute'});
+	ok(!$ok, 'a legacy resolute environment may hold 16 or 18, so a target of 18 is refused');
+	like($error, qr/16 or 18/, 'the refusal says the data is on 16 or 18');
+
+	($ok, $error) = $try->(target => 18, exodus => {features => 'webdav,resolute'},
+		params => {'params.postgres_allow_major_upgrade' => 1});
+	ok($ok, 'the acknowledgement lets a legacy resolute environment through') or diag($error);
+
+	($ok, $error) = $try->(target => 18, exodus => {features => 'external-meta,resolute'});
+	ok($ok, 'an environment that was on an external database had no bundled data') or diag($error);
+
+	($ok, $error) = $try->(manifest => $manifest->(undef), exodus => {postgres_version => 16});
+	ok($ok, 'a manifest that does not name a version has nothing to compare') or diag($error);
+}
+
 done_testing;

@@ -7,8 +7,10 @@
 # Release 52 defaults to PostgreSQL 16 and release 57.0.0 defaults to 18, so
 # this file pins 18, which is what a fresh deploy on resolute gets.  The pin
 # keeps a later environment from changing its major version by accident.
-# An environment that moves from noble to resolute migrates its data
-# directory from 16 to 18 once, and cannot go back.  The blueprint loads this
+# An environment that moves from noble to resolute would migrate its data
+# directory from 16 to 18 once, and could not go back, so the pre-deploy hook
+# stops that deploy until the environment sets params.postgres_version to 16,
+# which replaces this pin, or acknowledges the upgrade.  The blueprint loads this
 # file only when the kit deploys the bundled PostgreSQL.
 releases:
 - name:    postgres
@@ -22,4 +24,4 @@ instance_groups:
   - name: postgres
     properties:
       databases:
-        version: 18
+        version: (( grab params.postgres_version || 18 ))

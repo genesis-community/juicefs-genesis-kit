@@ -1,0 +1,17 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - external-meta
+
+genesis:
+  env:      external-meta-postgres-version
+  entomb:   false
+
+params:
+  postgres_version: 16
+  metadata_type:     postgres
+  metadata_host:     db.example.com
+  metadata_database: juicefs
+  metadata_user:     juicefs

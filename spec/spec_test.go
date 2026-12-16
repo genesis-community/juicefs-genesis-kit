@@ -128,6 +128,7 @@ var _ = Describe("JuiceFS Kit", func() {
 	// the releases that compile there.
 	Describe("resolute", func() {
 		Test(Environment{Name: "resolute", CloudConfig: "aws", CPI: "aws", Exodus: "resolute"})
+		Test(Environment{Name: "resolute-postgres-pin", CloudConfig: "aws", CPI: "aws", Exodus: "resolute-postgres-pin"})
 		Test(Environment{
 			Name: "resolute-wrong-stemcell-os", CloudConfig: "aws", CPI: "aws", Exodus: "resolute-wrong-stemcell-os",
 			OutputMatchers: refusedEverywhere("stemcell os to"),
@@ -210,6 +211,10 @@ var _ = Describe("JuiceFS Kit", func() {
 		})
 		Test(Environment{
 			Name: "external-meta-postgres-ip", CloudConfig: "aws", CPI: "aws", Exodus: "external-meta-postgres-ip",
+			OutputMatchers: refusedEverywhere("drops the bundled PostgreSQL"),
+		})
+		Test(Environment{
+			Name: "external-meta-postgres-version", CloudConfig: "aws", CPI: "aws", Exodus: "external-meta-postgres-version",
 			OutputMatchers: refusedEverywhere("drops the bundled PostgreSQL"),
 		})
 		Test(Environment{

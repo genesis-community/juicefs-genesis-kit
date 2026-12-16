@@ -57,7 +57,7 @@ With the `cf-volume-service` feature, the node runs the broker, and the Diego ce
 
 ## Upgrading from 0.1.0
 
-The upgrade to 0.2.0 worked in place in the lab, and it kept the data, the trash setting, and the volume configuration. The manual has the steps. We take a metadata dump before we upgrade, and we never add the `resolute` feature to a bundled-PostgreSQL environment without a dump and a database backup, because the newer postgres release migrates the data directory and the move cannot be undone.
+The upgrade to 0.2.0 worked in place in the lab, and it kept the data, the trash setting, and the volume configuration. The manual has the steps. We take a metadata dump before we upgrade, and we never add the `resolute` feature to a bundled-PostgreSQL environment without a dump and a database backup, because the newer postgres release migrates the data directory and the move cannot be undone. The pre-deploy hook enforces this, because it stops any deploy that would change the PostgreSQL major version that the last deploy recorded. We pin the current version with `params.postgres_version`, or we acknowledge the one-way upgrade with `params.postgres_allow_major_upgrade`.
 
 ## Deploying against RustFS
 
