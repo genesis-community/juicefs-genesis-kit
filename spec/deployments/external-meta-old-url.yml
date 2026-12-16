@@ -1,0 +1,12 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - external-meta
+
+genesis:
+  env:      external-meta-old-url
+  entomb:   false
+
+params: {}

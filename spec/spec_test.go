@@ -118,6 +118,46 @@ var _ = Describe("JuiceFS Kit", func() {
 		})
 	})
 
+	// The external-meta feature takes the engine from params, and the check
+	// hook says what is wrong with them, including the Vault key that
+	// release 0.1.0 used.
+	Describe("external metadata params", func() {
+		Test(Environment{
+			Name: "external-meta-no-params", CloudConfig: "aws", CPI: "aws", Exodus: "external-meta-no-params",
+			OutputMatchers: OutputMatchers{
+				GenesisCheck:    refused("metadata_type, metadata_host, metadata_database, metadata_user"),
+				GenesisManifest: refused("params.metadata_type"),
+			},
+		})
+		Test(Environment{
+			Name: "external-meta-old-url", CloudConfig: "aws", CPI: "aws", Exodus: "external-meta-old-url",
+			OutputMatchers: OutputMatchers{
+				GenesisCheck: And(
+					refused("still holds the metadata URL of release 0.1.0 at metadata:url"),
+					MatchRegexp(`metadata_type:\s+postgres`),
+					MatchRegexp(`metadata_host:\s+db\.example\.com`),
+					MatchRegexp(`metadata_port:\s+5432`),
+					MatchRegexp(`metadata_database:\s+juicefs`),
+					MatchRegexp(`metadata_user:\s+juicefs`),
+					MatchRegexp(`metadata_options:\s+sslmode=require`),
+				),
+				GenesisManifest: refused("params.metadata_type"),
+			},
+		})
+		Test(Environment{
+			Name: "external-meta-bad-port", CloudConfig: "aws", CPI: "aws", Exodus: "external-meta-bad-port",
+			OutputMatchers: OutputMatchers{GenesisCheck: refused("metadata_port must be a number from 1 to 65535")},
+		})
+		Test(Environment{
+			Name: "external-meta-bracketed-host", CloudConfig: "aws", CPI: "aws", Exodus: "external-meta-bracketed-host",
+			OutputMatchers: OutputMatchers{GenesisCheck: refused("without brackets")},
+		})
+		Test(Environment{
+			Name: "external-meta-password-option", CloudConfig: "aws", CPI: "aws", Exodus: "external-meta-password-option",
+			OutputMatchers: OutputMatchers{GenesisCheck: refused("must not carry a password")},
+		})
+	})
+
 	// The blueprint refuses combinations that cannot work, and says why.
 	Describe("invalid combinations", func() {
 		Test(Environment{

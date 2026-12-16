@@ -1,0 +1,17 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - external-meta
+
+genesis:
+  env:      external-meta-bracketed-host
+  entomb:   false
+
+params:
+  metadata_type:     postgres
+  metadata_host:     "[2001:db8::5]"
+  metadata_database: juicefs
+  metadata_user:     juicefs
+

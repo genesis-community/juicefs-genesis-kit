@@ -1,0 +1,18 @@
+---
+kit:
+  name:    dev
+  version: latest
+  features:
+  - external-meta
+
+genesis:
+  env:      external-meta-bad-port
+  entomb:   false
+
+params:
+  metadata_type:     postgres
+  metadata_host:     db.example.com
+  metadata_port:     70000
+  metadata_database: juicefs
+  metadata_user:     juicefs
+
