@@ -16,6 +16,7 @@ use warnings;
 use Cwd qw/abs_path/;
 use File::Basename qw/dirname/;
 use File::Temp qw/tempdir/;
+use JSON::PP ();
 use Test::More;
 
 BEGIN {push @INC, $ENV{GENESIS_LIB} ? $ENV{GENESIS_LIB} : $ENV{HOME}.'/.genesis/lib'}
@@ -328,6 +329,19 @@ SKIP: {
 	($ok, $error) = $try->(target => 18, exodus => {postgres_version => 16},
 		params => {'params.postgres_allow_major_upgrade' => 'yes please'});
 	ok(!$ok, 'an acknowledgement that is not a boolean does not count');
+
+	# env->lookup hands a YAML boolean back as a JSON boolean object.
+	($ok, $error) = $try->(target => 18, exodus => {postgres_version => 16},
+		params => {'params.postgres_allow_major_upgrade' => JSON::PP::true});
+	ok($ok, 'a YAML boolean true lets the upgrade through') or diag($error);
+
+	($ok, $error) = $try->(target => 18, exodus => {postgres_version => 16},
+		params => {'params.postgres_allow_major_upgrade' => JSON::PP::false});
+	ok(!$ok, 'a YAML boolean false does not count');
+
+	($ok, $error) = $try->(target => 18, exodus => {postgres_version => 16},
+		params => {'params.postgres_allow_major_upgrade' => []});
+	ok(!$ok, 'a reference that is not a boolean does not count');
 
 	($ok, $error) = $try->(target => 16, exodus => {postgres_version => 18},
 		params => {'params.postgres_allow_major_upgrade' => 1});

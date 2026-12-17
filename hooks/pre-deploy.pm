@@ -258,7 +258,10 @@ sub _check_postgres_major {
 sub _postgres_upgrade_acknowledged {
   my ($self) = @_;
   my $value = scalar($self->env->lookup('params.postgres_allow_major_upgrade', undef));
-  return 0 unless defined($value) && !ref($value);
+  return 0 unless defined($value);
+  # A YAML boolean comes back from the lookup as a JSON boolean object.
+  return ($value ? 1 : 0) if JSON::PP::is_bool($value);
+  return 0 if ref($value);
   return $value =~ /^(?:1|true|yes)$/i ? 1 : 0;
 }
 # }}}
