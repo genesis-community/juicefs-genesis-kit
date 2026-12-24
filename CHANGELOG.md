@@ -12,7 +12,7 @@ Moving an environment with the bundled PostgreSQL to the `resolute` stemcell can
 
 - We made the kit record the major version of the bundled PostgreSQL in its exodus data as `postgres_version`, and we made the pre-deploy hook stop a deploy whose manifest asks for another major version. The message names both versions and the two params that move us forward. `params.postgres_version` replaces the kit's pin, and `params.postgres_allow_major_upgrade: true` acknowledges a one-way upgrade for one deploy. A move to an older version is always stopped, because PostgreSQL cannot downgrade. An environment that last deployed before the kit recorded the version is read from its recorded features. One without `resolute` is on 16, and one with `resolute` is on 16 or 18, so it needs the acknowledgement, or the pin of 16, before it can ask for 18. The deploy that follows records the version.
 
-- We renamed the release the kit deploys from `juicefs` to `juicefs-ocfp`. The pin lives in `manifests/releases/juicefs-ocfp.yml` and names `latest` until the final release exists.
+- We renamed the release the kit deploys from `juicefs` to `juicefs-ocfp`. The pin lives in `manifests/releases/juicefs-ocfp.yml` and names the published 0.2.0 release with its download address and checksum.
 
 - We replaced our `juicefs-volume` and `juicefs-mount` jobs with upstream's `juicefs-volume` job. It formats the volume, mounts it through FUSE, and provides the `juicefs_mount` link that the gateway, WebDAV, and smoke-tests jobs consume. The mount is now always on, so the `mount` feature only chooses the mount point.
 

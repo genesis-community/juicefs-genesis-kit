@@ -5,7 +5,7 @@ exodus:
   cf_volume_service_broker_name: juicefs
   cf_volume_service_deployment: cf-volume-service-juicefs
   cf_volume_service_link: juicefs_mount
-  cf_volume_service_release_version: latest
+  cf_volume_service_release_version: 0.2.0
   domain: juicefs.bosh
   encrypted: false
   features: cf-volume-service
@@ -149,7 +149,9 @@ instance_groups:
 name: cf-volume-service-juicefs
 releases:
 - name: juicefs-ocfp
-  version: latest
+  sha1: c8a68908b270917bb429f0bdeb4a5a9f94cd7317
+  url: https://github.com/fivetwenty-io/juicefs-boshrelease/releases/download/v0.2.0/juicefs-ocfp-0.2.0.tgz
+  version: 0.2.0
 - name: bpm
   sha1: sha256:51f2eab4b59939db733beb8f7905e461a732cc29d85e54f151f576cd5bf0c414
   url: https://bosh.io/d/github.com/cloudfoundry/bpm-release?v=1.4.22

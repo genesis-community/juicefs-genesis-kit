@@ -139,7 +139,9 @@ instance_groups:
 name: resolute-postgres-pin-juicefs
 releases:
 - name: juicefs-ocfp
-  version: latest
+  sha1: c8a68908b270917bb429f0bdeb4a5a9f94cd7317
+  url: https://github.com/fivetwenty-io/juicefs-boshrelease/releases/download/v0.2.0/juicefs-ocfp-0.2.0.tgz
+  version: 0.2.0
 - name: bpm
   sha1: sha256:7b445508d63d2171d892ba33f836087e1e519b9782f44c5fa5290323616ca8e6
   url: https://bosh.io/d/github.com/cloudfoundry/bpm-release?v=1.4.41

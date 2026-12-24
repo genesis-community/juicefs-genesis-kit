@@ -113,7 +113,9 @@ instance_groups:
 name: external-meta-juicefs
 releases:
 - name: juicefs-ocfp
-  version: latest
+  sha1: c8a68908b270917bb429f0bdeb4a5a9f94cd7317
+  url: https://github.com/fivetwenty-io/juicefs-boshrelease/releases/download/v0.2.0/juicefs-ocfp-0.2.0.tgz
+  version: 0.2.0
 - name: bpm
   sha1: sha256:51f2eab4b59939db733beb8f7905e461a732cc29d85e54f151f576cd5bf0c414
   url: https://bosh.io/d/github.com/cloudfoundry/bpm-release?v=1.4.22

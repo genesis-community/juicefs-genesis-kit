@@ -90,7 +90,7 @@ We can point at a different RustFS deployment with `params.rustfs_env`, and at a
 
 ## Deploying a development release
 
-The pin file at `manifests/releases/juicefs-ocfp.yml` names `latest` until the final `juicefs-ocfp` release exists, so the director has to hold a release that we uploaded ourselves. To deploy one version of a locally built release, we upload it to the director and override the pin in the environment file.
+The pin file at `manifests/releases/juicefs-ocfp.yml` names the published `juicefs-ocfp` 0.2.0 release with its download address and checksum, so a normal deploy needs no upload from us. To deploy one version of a locally built release instead, we upload it to the director and override the pin in the environment file.
 
 ```bash
 genesis lab-juicefs b upload-release path/to/juicefs-ocfp-0+dev.3.tgz

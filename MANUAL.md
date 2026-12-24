@@ -8,7 +8,7 @@ We need a BOSH director with a cloud config that offers a network, a VM type, an
 
 The kit needs Genesis 3.1.0 or later. It pins the Ubuntu Noble stemcell, PostgreSQL release 52 with PostgreSQL 16, and bpm 1.4.22. The `resolute` feature moves the stemcell to Ubuntu Resolute, PostgreSQL release 57.0.0 with PostgreSQL 18, and bpm 1.4.41.
 
-The kit deploys the `juicefs-ocfp` release, which is the upstream Cloud Foundry JuiceFS release plus our gateway, WebDAV, and smoke-tests jobs. Until the final release exists, the pin names `latest`, so the director has to hold a `juicefs-ocfp` release that we uploaded ourselves.
+The kit deploys the `juicefs-ocfp` release, which is the upstream Cloud Foundry JuiceFS release plus our gateway, WebDAV, and smoke-tests jobs. The kit pins version 0.2.0 of that release with its download address and checksum, so the director fetches it during the first deploy.
 
 ## Overview
 
