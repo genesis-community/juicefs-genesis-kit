@@ -340,6 +340,4 @@ We have not yet exercised the following on a live deployment.
 
 - We have not run the `mc` addon, because the lab bastion has no `mc` binary.
 
-- We have not run the `cf-volume-service` feature against a live CF deployment, or the matching feature of the cf kit.
-
 - We have not deployed a development release with a null `url` and `sha1`.
