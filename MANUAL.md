@@ -290,7 +290,7 @@ We run `genesis <env> b instances` to see the node and `genesis <env> do status`
 
 ### Stopping the Node
 
-A stop of the volume job waits up to 30 seconds for JuiceFS to exit when a file is still open on the mount, and it logs an ERROR line even though the flush succeeded first. We read that line as a slow stop and not as a failure.
+When a file is still open on the mount, a stop of the volume job takes at least 30 seconds, because JuiceFS waits that long before it flushes its writes and exits. It then logs an ERROR line that says `force exit`, even when the flush succeeded. We read that line as a slow stop and not as a failure.
 
 ## Upgrading from Kit 0.1.0
 
